@@ -1,5 +1,6 @@
 #include "TimerCard.h"
 #include "Style.h"
+#include "../hardware/Input.h"
 #include <Arduino.h>
 #include <cstring>
 #include <cstdio>
@@ -7,7 +8,7 @@
 TimerCard::TimerCard(lv_obj_t* parent) 
     : _card(nullptr), _left_container(nullptr), _right_container(nullptr),
       _time_label(nullptr), _left_text_label(nullptr), _add_1m_label(nullptr), _add_10m_label(nullptr), _clear_label(nullptr),
-      _total_seconds(0), _last_update(0), _last_button_press(0), _button_press_count(0) {
+      _total_seconds(0), _last_update(0), _button_press_start(0), _button_is_held(false) {
     
     // Initialize time string
     strcpy(_time_str, "0:00");
@@ -92,62 +93,39 @@ bool TimerCard::handleButtonPress(uint8_t button_index) {
         return false; // Allow navigation with up/down buttons
     }
     
-    uint32_t current_time = lv_tick_get();
-    
-    // Check if this is within the multi-press timeout window
-    if (current_time - _last_button_press <= BUTTON_DOUBLE_PRESS_TIMEOUT) {
-        _button_press_count++;
-        
-        // For second and third press, just increment counter - don't execute action yet
-        // Actions will be executed in the update() method after timeout
-    } else {
-        // First press or timeout passed, check if we had pending presses
-        if (_button_press_count == 1) {
-            // Process the previous single press as +1m
-            _total_seconds += 60; // Add 1 minute
-            updateDisplay();
-        } else if (_button_press_count == 2) {
-            // Process the previous double press as +10m
-            _total_seconds += 10 * 60; // Add 10 minutes
-            updateDisplay();
-        } else if (_button_press_count >= 3) {
-            // Process the previous triple press as clear
-            _total_seconds = 0; // Clear timer
-            updateDisplay();
-        }
-        
-        // Start new press sequence
-        _button_press_count = 1;
+    // Start tracking button hold when pressed
+    if (!_button_is_held) {
+        _button_press_start = lv_tick_get();
+        _button_is_held = true;
     }
     
-    _last_button_press = current_time;
     return true; // Always handle center button
 }
 
 bool TimerCard::update() {
     uint32_t current_time = lv_tick_get();
     
-    // Update every 1000ms (1 second)
-    if (current_time - _last_update >= 1000) {
-        // Check for pending button press timeout
-        if (_button_press_count > 0 && 
-            current_time - _last_button_press > BUTTON_DOUBLE_PRESS_TIMEOUT) {
-            
-            if (_button_press_count == 1) {
-                // Process single press as +1m
-                _total_seconds += 60; // Add 1 minute
-            } else if (_button_press_count == 2) {
-                // Process double press as +10m
-                _total_seconds += 10 * 60; // Add 10 minutes
-            } else if (_button_press_count >= 3) {
-                // Process triple press as clear
-                _total_seconds = 0; // Clear timer
-            }
-            
-            _button_press_count = 0;
-            updateDisplay();
+    // Check if button was held and is now released
+    if (_button_is_held && !Input::isCenterPressed()) {
+        uint32_t hold_duration = current_time - _button_press_start;
+        
+        if (hold_duration < SHORT_PRESS_THRESHOLD) {
+            // Short press: add 1 minute
+            _total_seconds += 60;
+        } else if (hold_duration < LONG_PRESS_THRESHOLD) {
+            // Medium press: add 10 minutes
+            _total_seconds += 10 * 60;
+        } else {
+            // Long press: clear timer
+            _total_seconds = 0;
         }
         
+        _button_is_held = false;
+        updateDisplay();
+    }
+    
+    // Update every 1000ms (1 second)
+    if (current_time - _last_update >= 1000) {
         // Decrement timer if running
         if (_total_seconds > 0) {
             decrementTimer();

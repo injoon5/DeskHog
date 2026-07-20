@@ -32,8 +32,9 @@ private:
     
     uint32_t _total_seconds;
     uint32_t _last_update;
-    uint32_t _last_button_press;
-    uint8_t _button_press_count;
+    uint32_t _button_press_start;
+    bool _button_is_held;
     
-    static const uint32_t BUTTON_DOUBLE_PRESS_TIMEOUT = 500; // 500ms for double press
+    static const uint32_t SHORT_PRESS_THRESHOLD = 500; // Less than 500ms = +1 minute
+    static const uint32_t LONG_PRESS_THRESHOLD = 1500; // More than 1500ms = +10 minutes
 };
