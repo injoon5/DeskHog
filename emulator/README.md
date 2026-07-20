@@ -30,14 +30,15 @@ Run from the repo root or `emulator/` so fixtures / `html/portal.html` resolve.
 | `↑` / `W` | Up |
 | `Space` / `Enter` | Center |
 | `↓` / `S` | Down |
-| Click bezel buttons | Same (vertical column on the right) |
+| Click device buttons | Same (▲ ● ▼ shapes on the shell, like the real device) |
 | `O` / `P` or click **Open web portal** | Open http://127.0.0.1:8080 in browser |
 | `F` | Focus mode — TFT only, black background |
+| `I` | Toggle the debug sidebar |
 | Resize window | Integer-scales TFT; layout reflows |
 | Center + Down 2s | Emulated sleep (screen off) |
 | `Esc` | Exit focus mode, or quit |
 
-Desk background is dark neutral and subtly tints with the NeoPixel color. Inspector shows LED, LVGL mem, system state, card index, input, FPS when space allows.
+The window shows the device (teal shell, raised white buttons, NeoPixel glow) with a typographic debug sidebar on the right: resolution/scale, FPS, frame time, uptime, LVGL memory (used/peak/fragmentation with a bar), system state, card position, NeoPixel color, live button states, and shortcuts. Below ~760px wide the sidebar folds into a one-line status strip under the device.
 
 ## Portal
 

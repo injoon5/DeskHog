@@ -175,12 +175,15 @@ int main(int argc, char** argv) {
     auto lastLed = clock::now();
     auto comboStart = clock::now();
     auto fpsWindowStart = clock::now();
+    auto bootTime = clock::now();
+    auto lastFrame = clock::now();
     int fpsFrames = 0;
     float fps = 0.f;
+    float frameMsAvg = 0.f;
     bool comboHeld = false;
 
     Serial.println("Controls: ↑/W Up · Space/Enter Center · ↓/S Down");
-    Serial.println("          F focus · O/P open portal · Esc quit (or exit focus)");
+    Serial.println("          F focus · I info · O/P open portal · Esc quit (or exit focus)");
     Serial.println("Portal: http://127.0.0.1:8080");
 
     auto sysStateLabel = [](SystemState s) -> const char* {
@@ -263,13 +266,21 @@ int main(int argc, char** argv) {
             fpsFrames = 0;
             fpsWindowStart = now;
         }
+        float frameMs = std::chrono::duration_cast<std::chrono::microseconds>(now - lastFrame).count() / 1000.f;
+        lastFrame = now;
+        frameMsAvg = frameMsAvg <= 0.f ? frameMs : frameMsAvg * 0.95f + frameMs * 0.05f;
 
         EmuDebugInfo debug{};
         debug.lvglTotal = mem.total_size;
         debug.lvglFree = mem.free_size;
+        debug.lvglMaxUsed = mem.max_used;
         debug.lvglUsedPct = mem.used_pct;
+        debug.lvglFragPct = mem.frag_pct;
         debug.sysState = sysStateLabel(SystemController::getSystemState());
+        debug.version = CURRENT_FIRMWARE_VERSION;
         debug.fps = fps;
+        debug.frameMs = frameMsAvg;
+        debug.uptimeMs = (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(now - bootTime).count();
         if (auto* stack = cards.getCardStack()) {
             debug.cardCount = stack->getCardCount();
             debug.cardIndex = stack->getCurrentIndex();

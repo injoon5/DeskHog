@@ -15,6 +15,30 @@
 #endif
 
 static constexpr const char* kPortalUrl = "http://127.0.0.1:8080";
+static constexpr int kSidebarWidth = 280;
+static constexpr int kSidebarInset = 32;
+
+// ---- Palette ---------------------------------------------------------------
+// Neutral near-black desk; hierarchy through ink value, not boxes.
+static const SDL_Color kInk{240, 240, 243, 255};
+static const SDL_Color kMute{158, 158, 167, 255};
+static const SDL_Color kFaint{109, 109, 118, 255};
+static const SDL_Color kLabel{92, 92, 101, 255};
+static const SDL_Color kBlue{122, 162, 247, 255};
+static const SDL_Color kBlueHover{158, 189, 255, 255};
+static const SDL_Color kGreen{74, 200, 132, 255};
+static const SDL_Color kAmber{242, 170, 76, 255};
+static const SDL_Color kRed{240, 96, 96, 255};
+
+static const SDL_Color kBg{10, 10, 12, 255};
+// Enclosure — muted take on the 3D-printed teal shell.
+static const SDL_Color kBezel{33, 94, 83, 255};
+static const SDL_Color kBezelEdge{22, 64, 56, 255};
+// Buttons — white printed shapes raised straight off the shell.
+static const SDL_Color kBtnFace{233, 233, 236, 255};
+static const SDL_Color kBtnFaceHover{248, 248, 250, 255};
+static const SDL_Color kBtnFacePressed{198, 199, 205, 255};
+static const SDL_Color kBtnSide{124, 129, 137, 255};
 
 extern Bounce2::Button buttons[];
 
@@ -53,10 +77,31 @@ static std::filesystem::path findFontFile(const char* name) {
     return {};
 }
 
+// ---- Shape helpers ---------------------------------------------------------
+
 static void fillCircle(SDL_Renderer* r, int cx, int cy, int rad) {
     for (int y = -rad; y <= rad; ++y) {
         int half = (int)std::sqrt((float)std::max(0, rad * rad - y * y));
         SDL_RenderDrawLine(r, cx - half, cy + y, cx + half, cy + y);
+    }
+}
+
+static void fillRoundRect(SDL_Renderer* r, SDL_Rect rc, int rad) {
+    rad = std::min({rad, rc.w / 2, rc.h / 2});
+    if (rad <= 0) {
+        SDL_RenderFillRect(r, &rc);
+        return;
+    }
+    for (int y = 0; y < rc.h; ++y) {
+        int inset = 0;
+        int dy = -1;
+        if (y < rad) dy = rad - y - 1;
+        else if (y >= rc.h - rad) dy = y - (rc.h - rad);
+        if (dy >= 0) {
+            float f = std::sqrt(std::max(0.f, (float)(rad * rad) - (dy + 0.5f) * (dy + 0.5f)));
+            inset = rad - (int)(f + 0.5f);
+        }
+        SDL_RenderDrawLine(r, rc.x + inset, rc.y + y, rc.x + rc.w - 1 - inset, rc.y + y);
     }
 }
 
@@ -75,23 +120,16 @@ static void fillEquilateral(SDL_Renderer* r, int cx, int cy, int R, int tipDir) 
     }
 }
 
-static void drawButtonGlyph(SDL_Renderer* r, int kind, int cx, int cy, int R, bool pressed) {
-    int size = pressed ? (int)(R * 0.96f) : R;
-    cy += pressed ? 1 : 0;
-
-    SDL_SetRenderDrawColor(r, 0, 0, 0, 40);
-    if (kind == 1) fillCircle(r, cx, cy + 2, size);
-    else fillEquilateral(r, cx, cy + 2, size, kind == 0 ? -1 : 1);
-
-    Uint8 v = pressed ? 72 : 52;
-    SDL_SetRenderDrawColor(r, v, v, v + 4, 255);
-    if (kind == 1) fillCircle(r, cx, cy, size);
-    else fillEquilateral(r, cx, cy, size, kind == 0 ? -1 : 1);
+static void setColor(SDL_Renderer* r, SDL_Color c, Uint8 alpha = 255) {
+    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, alpha);
 }
 
-static Uint8 lerpU8(Uint8 a, Uint8 b, float t) {
-    return (Uint8)std::clamp((int)(a + (b - a) * t + 0.5f), 0, 255);
+static void hairline(SDL_Renderer* r, int x0, int x1, int y, Uint8 alpha = 26) {
+    SDL_SetRenderDrawColor(r, 255, 255, 255, alpha);
+    SDL_RenderDrawLine(r, x0, y, x1, y);
 }
+
+// ---- Text ------------------------------------------------------------------
 
 void EmuChrome::drawText(TTF_Font* font, int x, int y, const char* text, SDL_Color color) {
     if (!font || !text || !*text) return;
@@ -99,19 +137,60 @@ void EmuChrome::drawText(TTF_Font* font, int x, int y, const char* text, SDL_Col
     if (!surf) return;
     SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
     if (tex) {
-        SDL_Rect dst{x, y, surf->w, surf->h};
+        // Fonts are opened at fontScale× the logical size; drawing them into a
+        // logical-size rect keeps text crisp under HiDPI render scaling.
+        SDL_Rect dst{x, y, surf->w / fontScale, surf->h / fontScale};
         SDL_RenderCopy(renderer, tex, nullptr, &dst);
         SDL_DestroyTexture(tex);
     }
     SDL_FreeSurface(surf);
 }
 
+int EmuChrome::drawTracked(TTF_Font* font, int x, int y, const char* text, SDL_Color color, int tracking) {
+    // Per-character letterspacing for short ASCII micro-labels.
+    if (!font || !text) return 0;
+    int cx = x;
+    char ch[2] = {0, 0};
+    for (const char* p = text; *p; ++p) {
+        ch[0] = *p;
+        drawText(font, cx, y, ch, color);
+        cx += measureText(font, ch) + tracking;
+    }
+    return cx - tracking - x;
+}
+
 int EmuChrome::measureText(TTF_Font* font, const char* text) {
     if (!font || !text) return 0;
     int w = 0, h = 0;
     if (TTF_SizeUTF8(font, text, &w, &h) != 0) return 0;
-    return w;
+    return w / fontScale;
 }
+
+int EmuChrome::fontHeight(TTF_Font* font) {
+    return font ? TTF_FontHeight(font) / fontScale : 0;
+}
+
+void EmuChrome::loadFonts(int scaleFactor) {
+    TTF_Font* fonts[] = {fontTitle, fontLabel, fontBody, fontValue, fontSmall};
+    for (auto* f : fonts)
+        if (f) TTF_CloseFont(f);
+
+    auto regularPath = findFontFile("Pretendard-Regular.otf");
+    auto mediumPath = findFontFile("Pretendard-Medium.otf");
+    if (mediumPath.empty()) mediumPath = regularPath;
+
+    fontScale = std::max(1, scaleFactor);
+    fontTitle = TTF_OpenFont(mediumPath.c_str(), 16 * fontScale);
+    fontLabel = TTF_OpenFont(mediumPath.c_str(), 10 * fontScale);
+    fontBody = TTF_OpenFont(regularPath.c_str(), 13 * fontScale);
+    fontValue = TTF_OpenFont(mediumPath.c_str(), 13 * fontScale);
+    fontSmall = TTF_OpenFont(regularPath.c_str(), 11 * fontScale);
+
+    for (auto* f : {fontTitle, fontLabel, fontBody, fontValue, fontSmall})
+        if (f) TTF_SetFontHinting(f, TTF_HINTING_LIGHT);
+}
+
+// ---- Lifecycle -------------------------------------------------------------
 
 void EmuChrome::openPortal() {
 #if SDL_VERSION_ATLEAST(2, 0, 14)
@@ -132,38 +211,38 @@ bool EmuChrome::init() {
         return false;
     }
 
-    auto regularPath = findFontFile("Pretendard-Regular.otf");
-    auto mediumPath = findFontFile("Pretendard-Medium.otf");
-    if (regularPath.empty()) {
+    if (findFontFile("Pretendard-Regular.otf").empty()) {
         std::fprintf(stderr, "Pretendard-Regular.otf not found (emulator/assets/fonts/)\n");
         return false;
     }
 
-    fontRegular = TTF_OpenFont(regularPath.c_str(), 14);
-    fontMedium = TTF_OpenFont((mediumPath.empty() ? regularPath : mediumPath).c_str(), 14);
-    fontSmall = TTF_OpenFont(regularPath.c_str(), 12);
-    fontTitle = TTF_OpenFont((mediumPath.empty() ? regularPath : mediumPath).c_str(), 18);
-    if (!fontRegular || !fontSmall || !fontTitle) {
-        std::fprintf(stderr, "TTF_OpenFont: %s\n", TTF_GetError());
-        return false;
-    }
-    TTF_SetFontHinting(fontRegular, TTF_HINTING_LIGHT);
-    TTF_SetFontHinting(fontSmall, TTF_HINTING_LIGHT);
-
-    const int defaultW = 960;
-    const int defaultH = 560;
+    const int defaultW = 1180;
+    const int defaultH = 620;
     window = SDL_CreateWindow(
-        "DeskHog Emulator",
+        "DeskHog",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         defaultW, defaultH,
         SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE
     );
     if (!window) return false;
-    SDL_SetWindowMinimumSize(window, 480, 320);
+    SDL_SetWindowMinimumSize(window, 420, 300);
 
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    if (!renderer) renderer = SDL_CreateRenderer(window, -1, 0);
+    if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
     if (!renderer) return false;
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+
+    // Open fonts at the backing-store scale so glyphs stay crisp on HiDPI.
+    int drawW = 0, logicalW = 0, tmp = 0;
+    SDL_GetRendererOutputSize(renderer, &drawW, &tmp);
+    SDL_GetWindowSize(window, &logicalW, &tmp);
+    int dpi = (logicalW > 0) ? (int)std::lround((double)drawW / logicalW) : 1;
+    loadFonts(std::clamp(dpi, 1, 3));
+    if (!fontTitle || !fontBody || !fontSmall) {
+        std::fprintf(stderr, "TTF_OpenFont: %s\n", TTF_GetError());
+        return false;
+    }
 
     screenTex = SDL_CreateTexture(
         renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
@@ -173,15 +252,19 @@ bool EmuChrome::init() {
 #if SDL_VERSION_ATLEAST(2, 0, 12)
     SDL_SetTextureScaleMode(screenTex, SDL_ScaleModeNearest);
 #endif
+
+    cursorArrow = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+    cursorHand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+
     layout();
     return true;
 }
 
 void EmuChrome::shutdown() {
-    if (fontTitle) TTF_CloseFont(fontTitle);
-    if (fontMedium) TTF_CloseFont(fontMedium);
-    if (fontSmall) TTF_CloseFont(fontSmall);
-    if (fontRegular) TTF_CloseFont(fontRegular);
+    for (auto* f : {fontTitle, fontLabel, fontBody, fontValue, fontSmall})
+        if (f) TTF_CloseFont(f);
+    if (cursorHand) SDL_FreeCursor(cursorHand);
+    if (cursorArrow) SDL_FreeCursor(cursorArrow);
     if (screenTex) SDL_DestroyTexture(screenTex);
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
@@ -189,101 +272,40 @@ void EmuChrome::shutdown() {
     SDL_Quit();
 }
 
-void EmuChrome::setButton(int index, bool held) {
-    if (index >= 0 && index < 3) buttonDown[index] = held;
+// ---- Input -----------------------------------------------------------------
+
+void EmuChrome::updateEffectiveButtons() {
+    for (int i = 0; i < 3; ++i)
+        buttonDown[i] = keyHeld[i] || mouseHeld[i];
 }
 
-void EmuChrome::layout() {
-    SDL_GetWindowSize(window, &winW, &winH);
-    if (winW < 1) winW = 1;
-    if (winH < 1) winH = 1;
+void EmuChrome::setButton(int index, bool held) {
+    if (index >= 0 && index < 3) {
+        keyHeld[index] = held;
+        updateEffectiveButtons();
+    }
+}
 
-    if (focusMode) {
-        // Maximize TFT; hide bezel chrome + inspector
-        inspectorVisible = false;
-        inspectorW = inspectorH = 0;
-        btnR = 0;
-        btnCx = -999;
-        btnY[0] = btnY[1] = btnY[2] = -999;
+void EmuChrome::updateHover(int mx, int my) {
+    portalLinkHover =
+        portalLinkRect.w > 0 &&
+        mx >= portalLinkRect.x && mx < portalLinkRect.x + portalLinkRect.w &&
+        my >= portalLinkRect.y && my < portalLinkRect.y + portalLinkRect.h;
 
-        int pad = 8;
-        int scaleW = std::max(1, (winW - pad * 2) / EMU_SCREEN_W);
-        int scaleH = std::max(1, (winH - pad * 2) / EMU_SCREEN_H);
-        scale = std::clamp(std::min(scaleW, scaleH), 1, 8);
-        screenW = EMU_SCREEN_W * scale;
-        screenH = EMU_SCREEN_H * scale;
-        screenX = (winW - screenW) / 2;
-        screenY = (winH - screenH) / 2;
-        return;
+    hoverButton = -1;
+    if (!focusMode) {
+        int hitR = std::max(btnR + 8, 20); // ≥40px hit target
+        for (int i = 0; i < 3; ++i) {
+            int dx = mx - btnCx, dy = my - btnY[i];
+            if (dx * dx + dy * dy <= hitR * hitR) hoverButton = i;
+        }
     }
 
-    const int pad = std::clamp(std::min(winW, winH) / 24, 20, 48);
-    const int btnColMin = 56;
-    const int inspectorMin = 240;
-    const int gap = 28;
-
-    bool wide = winW >= 700;
-    inspectorVisible = wide || winH >= 440;
-
-    int deviceBudgetW = winW - pad * 2;
-    int deviceBudgetH = winH - pad * 2;
-    if (wide && inspectorVisible)
-        deviceBudgetW -= (inspectorMin + gap);
-    else if (!wide && inspectorVisible)
-        deviceBudgetH = (winH - pad * 3) * 2 / 3;
-    deviceBudgetW -= btnColMin;
-
-    int scaleW = std::max(1, deviceBudgetW / EMU_SCREEN_W);
-    int scaleH = std::max(1, deviceBudgetH / EMU_SCREEN_H);
-    scale = std::clamp(std::min(scaleW, scaleH), 1, 8);
-
-    screenW = EMU_SCREEN_W * scale;
-    screenH = EMU_SCREEN_H * scale;
-
-    const float btnColScale = 1.12f;
-    int btnColH = std::max(screenH + 8, (int)(screenH * btnColScale));
-    int slot = btnColH / 3;
-    btnR = std::clamp(slot * 38 / 100, 10, 36);
-    int btnColW = btnR * 2 + 24;
-
-    int deviceW = screenW + 40 + btnColW;
-    int deviceH = std::max(screenH + 48, btnColH + 48);
-
-    int contentW = deviceW;
-    int contentH = deviceH;
-    if (wide && inspectorVisible) {
-        inspectorW = std::clamp(winW - pad * 2 - deviceW - gap, inspectorMin, 340);
-        inspectorH = std::max(deviceH, 320);
-        contentW = deviceW + gap + inspectorW;
-        contentH = std::max(deviceH, inspectorH);
-    } else if (inspectorVisible) {
-        inspectorW = winW - pad * 2;
-        inspectorH = std::clamp(winH - pad * 3 - deviceH, 160, 280);
-        contentW = std::max(deviceW, inspectorW);
-        contentH = deviceH + gap + inspectorH;
-    } else {
-        inspectorW = inspectorH = 0;
-    }
-
-    int originX = std::max(pad / 2, (winW - contentW) / 2);
-    int originY = std::max(pad / 2, (winH - contentH) / 2);
-
-    screenX = originX + 20;
-    screenY = originY + 24;
-
-    btnCx = screenX + screenW + 20 + btnR;
-    int colTop = screenY + screenH / 2 - btnColH / 2;
-    btnY[0] = colTop + slot / 2;
-    btnY[1] = colTop + slot + slot / 2;
-    btnY[2] = colTop + 2 * slot + slot / 2;
-
-    if (wide && inspectorVisible) {
-        inspectorX = originX + deviceW + gap;
-        inspectorY = originY;
-        inspectorH = contentH;
-    } else if (inspectorVisible) {
-        inspectorX = originX;
-        inspectorY = originY + deviceH + gap;
+    bool wantHand = portalLinkHover || hoverButton >= 0;
+    if (wantHand != handCursorActive) {
+        handCursorActive = wantHand;
+        SDL_Cursor* c = wantHand ? cursorHand : cursorArrow;
+        if (c) SDL_SetCursor(c);
     }
 }
 
@@ -323,6 +345,12 @@ void EmuChrome::handleEvents() {
                         layout();
                     }
                     break;
+                case SDLK_i:
+                    if (down) {
+                        sidebarEnabled = !sidebarEnabled;
+                        layout();
+                    }
+                    break;
                 case SDLK_o:
                 case SDLK_p:
                     if (down) openPortal();
@@ -331,35 +359,433 @@ void EmuChrome::handleEvents() {
             }
         }
         if (e.type == SDL_MOUSEMOTION) {
-            int mx = e.motion.x, my = e.motion.y;
-            portalLinkHover =
-                portalLinkRect.w > 0 &&
-                mx >= portalLinkRect.x && mx < portalLinkRect.x + portalLinkRect.w &&
-                my >= portalLinkRect.y && my < portalLinkRect.y + portalLinkRect.h;
+            updateHover(e.motion.x, e.motion.y);
         }
-        if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
-            bool down = (e.type == SDL_MOUSEBUTTONDOWN);
-            int mx = e.button.x, my = e.button.y;
-
-            if (down && e.button.button == SDL_BUTTON_LEFT &&
-                portalLinkRect.w > 0 &&
-                mx >= portalLinkRect.x && mx < portalLinkRect.x + portalLinkRect.w &&
-                my >= portalLinkRect.y && my < portalLinkRect.y + portalLinkRect.h) {
-                openPortal();
+        if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            updateHover(e.button.x, e.button.y);
+            if (portalLinkHover) openPortal();
+            if (hoverButton >= 0) {
+                const int idxMap[3] = {2, 1, 0}; // draw order (top→bottom) → logical
+                mouseHeld[idxMap[hoverButton]] = true;
+                updateEffectiveButtons();
             }
-
-            if (!focusMode) {
-                const int idxMap[3] = {2, 1, 0};
-                int hitR = btnR + 10;
-                for (int i = 0; i < 3; ++i) {
-                    int dx = mx - btnCx, dy = my - btnY[i];
-                    if (dx * dx + dy * dy <= hitR * hitR)
-                        setButton(idxMap[i], down);
-                }
-            }
+        }
+        if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) {
+            // Release everywhere — dragging off a button must not leave it stuck.
+            mouseHeld[0] = mouseHeld[1] = mouseHeld[2] = false;
+            updateEffectiveButtons();
+            updateHover(e.button.x, e.button.y);
         }
     }
     emuApplyButtonsToBounce(buttonDown);
+}
+
+// ---- Layout ----------------------------------------------------------------
+
+void EmuChrome::layout() {
+    SDL_GetWindowSize(window, &winW, &winH);
+    if (winW < 1) winW = 1;
+    if (winH < 1) winH = 1;
+
+    if (focusMode) {
+        sidebarVisible = false;
+        statusLineVisible = false;
+        sidebarX = winW;
+        sidebarW = 0;
+        btnR = 0;
+        btnCx = -9999;
+        btnY[0] = btnY[1] = btnY[2] = -9999;
+
+        int pad = 8;
+        int scaleW = std::max(1, (winW - pad * 2) / EMU_SCREEN_W);
+        int scaleH = std::max(1, (winH - pad * 2) / EMU_SCREEN_H);
+        scale = std::clamp(std::min(scaleW, scaleH), 1, 8);
+        screenRect = {
+            (winW - EMU_SCREEN_W * scale) / 2,
+            (winH - EMU_SCREEN_H * scale) / 2,
+            EMU_SCREEN_W * scale,
+            EMU_SCREEN_H * scale
+        };
+        bezelRect = screenRect;
+        return;
+    }
+
+    sidebarVisible = sidebarEnabled && winW >= 760 && winH >= 400;
+    sidebarW = sidebarVisible ? kSidebarWidth : 0;
+    sidebarX = winW - sidebarW;
+    statusLineVisible = !sidebarVisible;
+
+    int stageW = winW - sidebarW;
+    int stageH = winH - (statusLineVisible ? 34 : 0);
+    const int margin = std::clamp(std::min(stageW, stageH) / 14, 24, 56);
+
+    // Bezel proportions depend on scale, so pick the largest scale that fits.
+    int bezelPad = 0, btnColW = 0, deviceW = 0, deviceH = 0;
+    for (scale = 8; scale >= 1; --scale) {
+        bezelPad = std::clamp(10 + scale * 4, 16, 36);
+        btnR = std::clamp((int)(EMU_SCREEN_H * scale * 0.075f), 11, 24);
+        btnColW = 16 + btnR * 2;
+        deviceW = bezelPad + EMU_SCREEN_W * scale + btnColW + bezelPad;
+        deviceH = bezelPad + EMU_SCREEN_H * scale + bezelPad;
+        bool fits = deviceW <= stageW - margin && deviceH <= stageH - margin;
+        if (fits || scale == 1) break;
+    }
+
+    bezelRect = {
+        (stageW - deviceW) / 2,
+        (stageH - deviceH) / 2,
+        deviceW,
+        deviceH
+    };
+    screenRect = {
+        bezelRect.x + bezelPad,
+        bezelRect.y + bezelPad,
+        EMU_SCREEN_W * scale,
+        EMU_SCREEN_H * scale
+    };
+
+    // Concentric: bezel radius = screen-well radius + padding between them.
+    wellRadius = std::clamp(2 + scale, 4, 9);
+    bezelRadius = std::min(wellRadius + bezelPad - 4, 26);
+
+    btnCx = screenRect.x + screenRect.w + 16 + btnR;
+    btnY[0] = screenRect.y + (int)(screenRect.h * 0.18f);
+    btnY[1] = screenRect.y + (int)(screenRect.h * 0.50f);
+    btnY[2] = screenRect.y + (int)(screenRect.h * 0.82f);
+}
+
+// ---- Drawing ---------------------------------------------------------------
+
+void EmuChrome::drawDevice(const uint16_t* fb, uint8_t ledR, uint8_t ledG, uint8_t ledB) {
+    // Layered soft shadow — two offset passes read as depth without hard edges.
+    SDL_Rect s1 = {bezelRect.x - 4, bezelRect.y + 2, bezelRect.w + 8, bezelRect.h + 10};
+    setColor(renderer, {0, 0, 0, 255}, 60);
+    fillRoundRect(renderer, s1, bezelRadius + 4);
+    SDL_Rect s2 = {bezelRect.x - 1, bezelRect.y + 1, bezelRect.w + 2, bezelRect.h + 4};
+    setColor(renderer, {0, 0, 0, 255}, 90);
+    fillRoundRect(renderer, s2, bezelRadius + 1);
+
+    setColor(renderer, kBezel);
+    fillRoundRect(renderer, bezelRect, bezelRadius);
+
+    // Top edge catches the light; bottom edge falls into shade.
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 26);
+    SDL_RenderDrawLine(
+        renderer,
+        bezelRect.x + bezelRadius, bezelRect.y + 1,
+        bezelRect.x + bezelRect.w - 1 - bezelRadius, bezelRect.y + 1
+    );
+    setColor(renderer, kBezelEdge);
+    SDL_RenderDrawLine(
+        renderer,
+        bezelRect.x + bezelRadius, bezelRect.y + bezelRect.h - 2,
+        bezelRect.x + bezelRect.w - 1 - bezelRadius, bezelRect.y + bezelRect.h - 2
+    );
+
+    // Screen well, slightly recessed.
+    int wellPad = std::clamp(3 + scale, 4, 8);
+    SDL_Rect well = {
+        screenRect.x - wellPad, screenRect.y - wellPad,
+        screenRect.w + wellPad * 2, screenRect.h + wellPad * 2
+    };
+    setColor(renderer, {5, 5, 7, 255});
+    fillRoundRect(renderer, well, wellRadius);
+
+    if (fb && !screenOff) {
+        void* pixels;
+        int pitch;
+        if (SDL_LockTexture(screenTex, nullptr, &pixels, &pitch) == 0) {
+            for (int y = 0; y < EMU_SCREEN_H; ++y) {
+                memcpy(
+                    static_cast<uint8_t*>(pixels) + y * pitch,
+                    fb + y * EMU_SCREEN_W,
+                    EMU_SCREEN_W * sizeof(uint16_t)
+                );
+            }
+            SDL_UnlockTexture(screenTex);
+        }
+        SDL_RenderCopy(renderer, screenTex, nullptr, &screenRect);
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 20);
+        SDL_RenderDrawRect(renderer, &screenRect);
+    } else {
+        setColor(renderer, {0, 0, 0, 255});
+        SDL_RenderFillRect(renderer, &screenRect);
+        if (screenOff) {
+            const char* z = "sleeping";
+            int tw = measureText(fontSmall, z);
+            drawText(fontSmall, screenRect.x + (screenRect.w - tw) / 2,
+                     screenRect.y + screenRect.h / 2 - 7, z, kFaint);
+        }
+    }
+
+    // NeoPixel on the bezel above the screen's right edge.
+    int ledX = screenRect.x + screenRect.w - 4;
+    int ledY = (bezelRect.y + screenRect.y - std::clamp(3 + scale, 4, 8)) / 2;
+    bool ledLit = (ledR | ledG | ledB) != 0;
+    if (ledLit) {
+        int glowMax = std::clamp(8 + scale * 2, 10, 22);
+        for (int i = glowMax; i >= 3; i -= 2) {
+            float falloff = 1.f - (float)i / (float)(glowMax + 2);
+            Uint8 a = (Uint8)std::clamp((int)(falloff * falloff * 60), 5, 60);
+            SDL_SetRenderDrawColor(renderer, ledR, ledG, ledB, a);
+            fillCircle(renderer, ledX, ledY, i);
+        }
+    }
+    SDL_SetRenderDrawColor(
+        renderer,
+        ledLit ? ledR : 16, ledLit ? ledG : 16, ledLit ? ledB : 18, 255
+    );
+    fillCircle(renderer, ledX, ledY, std::max(2, scale - 1) + 1);
+
+    // Buttons — like the device, the white shapes ARE the buttons: raised
+    // printed glyphs on the shell, no caps. Pressing pushes them flush.
+    const int idxMap[3] = {2, 1, 0};
+    int lift = std::clamp(2 + scale / 2, 3, 5); // extrusion height
+    for (int i = 0; i < 3; ++i) {
+        bool pressed = buttonDown[idxMap[i]];
+        bool hovered = hoverButton == i && !pressed;
+        int g = (i == 1) ? (int)(btnR * 0.72f) : btnR; // circle optically smaller
+        int cy = btnY[i] + (pressed ? lift - 1 : 0);
+        int tipDir = (i == 0) ? -1 : 1;
+
+        auto glyph = [&](int gx, int gy, int gr) {
+            if (i == 1) fillCircle(renderer, gx, gy, gr);
+            else fillEquilateral(renderer, gx, gy, gr, tipDir);
+        };
+
+        // Contact shadow on the shell.
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, pressed ? 36 : 60);
+        glyph(btnCx + 1, cy + (pressed ? 1 : lift + 2), g);
+
+        if (!pressed) {
+            // Extruded side wall, then the lit top face.
+            setColor(renderer, kBtnSide);
+            for (int d = lift; d >= 1; --d) glyph(btnCx, cy + d, g);
+        }
+        setColor(renderer, pressed ? kBtnFacePressed : (hovered ? kBtnFaceHover : kBtnFace));
+        glyph(btnCx, cy, g);
+
+        // Soft highlight along the top of the face.
+        if (!pressed) {
+            SDL_SetRenderDrawColor(renderer, 255, 255, 255, 90);
+            glyph(btnCx, cy - 1, std::max(2, g - 2));
+            setColor(renderer, hovered ? kBtnFaceHover : kBtnFace);
+            glyph(btnCx, cy, std::max(2, g - 2));
+        }
+    }
+}
+
+void EmuChrome::drawSidebar(uint8_t ledR, uint8_t ledG, uint8_t ledB, const EmuDebugInfo& debug) {
+    const int x = sidebarX + kSidebarInset;
+    const int xR = winW - kSidebarInset;
+    const int w = xR - x;
+    char line[96];
+
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 10);
+    SDL_RenderDrawLine(renderer, sidebarX, 0, sidebarX, winH);
+
+    // Footer occupies fixed space at the bottom; content sections fill the rest
+    // and drop, lowest priority first, when the window is short.
+    const int footerH = 90;
+    const int footTop = winH - footerH;
+    int y = 26;
+    bool roomLeft = true;
+    // Sections render top-down until one no longer fits; nothing renders below
+    // a dropped section, so the column always reads as one deliberate list.
+    auto hasRoom = [&](int need) {
+        if (!roomLeft) return false;
+        roomLeft = y + need <= footTop - 6;
+        return roomLeft;
+    };
+
+    // Header
+    drawText(fontTitle, x, y, "DeskHog", kInk);
+    if (debug.version && *debug.version) {
+        int vw = measureText(fontSmall, debug.version);
+        drawText(fontSmall, xR - vw, y + 4, debug.version, kFaint);
+    }
+    y += 25;
+    drawText(fontSmall, x, y, "Hardware simulator", kFaint);
+    y += 30;
+
+    const int rowH = 21;
+    auto section = [&](const char* label) {
+        drawTracked(fontLabel, x, y, label, kLabel, 2);
+        y += 20;
+    };
+    auto row = [&](const char* label, const char* value, SDL_Color vc) {
+        drawText(fontBody, x, y, label, kMute);
+        int vw = measureText(fontValue, value);
+        drawText(fontValue, xR - vw, y, value, vc);
+        y += rowH;
+    };
+
+    // DISPLAY
+    if (hasRoom(20 + rowH * 4 + 12)) {
+        section("DISPLAY");
+        std::snprintf(line, sizeof(line), "240 × 135 · %d×", scale);
+        row("Resolution", line, kInk);
+        if (debug.fps > 0.f) {
+            std::snprintf(line, sizeof(line), "%.0f fps", (double)debug.fps);
+            row("Refresh", line, kInk);
+        }
+        if (debug.frameMs > 0.f) {
+            std::snprintf(line, sizeof(line), "%.1f ms", (double)debug.frameMs);
+            row("Frame", line, kInk);
+        }
+        if (debug.uptimeMs > 0) {
+            uint32_t s = debug.uptimeMs / 1000;
+            if (s >= 3600)
+                std::snprintf(line, sizeof(line), "%u:%02u:%02u", s / 3600, (s / 60) % 60, s % 60);
+            else
+                std::snprintf(line, sizeof(line), "%u:%02u", s / 60, s % 60);
+            row("Uptime", line, kInk);
+        }
+        y += 12;
+    }
+
+    // MEMORY (LVGL)
+    if (debug.lvglTotal > 0 && hasRoom(20 + 16 + rowH * 3 + 12)) {
+        section("LVGL MEMORY");
+
+        SDL_Color memColor = debug.lvglUsedPct > 85 ? kRed
+                           : debug.lvglUsedPct > 70 ? kAmber
+                           : kInk;
+        SDL_Rect track = {x, y + 4, w, 4};
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 22);
+        fillRoundRect(renderer, track, 2);
+        int fill = (int)((float)w * (debug.lvglUsedPct / 100.f) + 0.5f);
+        if (fill > 2) {
+            SDL_Rect bar = {x, y + 4, fill, 4};
+            setColor(renderer, memColor);
+            fillRoundRect(renderer, bar, 2);
+        }
+        y += 16;
+
+        uint32_t used = debug.lvglTotal - debug.lvglFree;
+        std::snprintf(line, sizeof(line), "%u%% · %.1f of %.0f KB",
+                      (unsigned)debug.lvglUsedPct, used / 1024.0, debug.lvglTotal / 1024.0);
+        row("Used", line, memColor);
+        if (debug.lvglMaxUsed > 0) {
+            std::snprintf(line, sizeof(line), "%u%%",
+                          (unsigned)(debug.lvglMaxUsed * 100ull / debug.lvglTotal));
+            row("Peak", line, kInk);
+        }
+        std::snprintf(line, sizeof(line), "%u%%", (unsigned)debug.lvglFragPct);
+        row("Fragmentation", line, kInk);
+        y += 12;
+    }
+
+    // SYSTEM
+    if (hasRoom(20 + rowH * 2 + 12)) {
+        section("SYSTEM");
+        if (screenOff) {
+            row("State", "SLEEP", kAmber);
+        } else if (debug.sysState) {
+            bool ready = std::strcmp(debug.sysState, "READY") == 0;
+            int dotR = 3;
+            int vw = measureText(fontValue, debug.sysState);
+            setColor(renderer, ready ? kGreen : kAmber);
+            fillCircle(renderer, xR - vw - 12, y + 9, dotR);
+            row("State", debug.sysState, kInk);
+        }
+        if (debug.cardCount > 0) {
+            std::snprintf(line, sizeof(line), "%u of %u",
+                          (unsigned)(debug.cardIndex + 1), (unsigned)debug.cardCount);
+            row("Card", line, kInk);
+        }
+        y += 12;
+    }
+
+    // HARDWARE
+    if (hasRoom(20 + rowH * 2)) {
+        section("HARDWARE");
+
+        // NeoPixel swatch + hex, value-aligned right.
+        std::snprintf(line, sizeof(line), "#%02X%02X%02X", ledR, ledG, ledB);
+        int vw = measureText(fontValue, line);
+        SDL_Rect swOutline = {xR - vw - 21, y + 2, 13, 13};
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 30);
+        fillRoundRect(renderer, swOutline, 4);
+        SDL_Rect sw = {swOutline.x + 1, swOutline.y + 1, 11, 11};
+        SDL_SetRenderDrawColor(renderer, ledR, ledG, ledB, 255);
+        fillRoundRect(renderer, sw, 3);
+        row("NeoPixel", line, kInk);
+
+        // Button states as three mini caps, lit while held.
+        drawText(fontBody, x, y, "Buttons", kMute);
+        const int capW = 20, capGap = 6;
+        int bx = xR - (capW * 3 + capGap * 2);
+        const int logical[3] = {2, 1, 0}; // ▲ ● ▼
+        for (int i = 0; i < 3; ++i) {
+            bool on = buttonDown[logical[i]];
+            SDL_Rect cap = {bx + i * (capW + capGap), y + 1, capW, 16};
+            SDL_SetRenderDrawColor(renderer, 255, 255, 255, on ? 46 : 14);
+            fillRoundRect(renderer, cap, 4);
+            SDL_Color gc = on ? kInk : kFaint;
+            setColor(renderer, gc);
+            int gcx = cap.x + capW / 2, gcy = cap.y + 8;
+            if (i == 1) fillCircle(renderer, gcx, gcy, 3);
+            else fillEquilateral(renderer, gcx, gcy + (i == 0 ? -1 : 1), 4, i == 0 ? -1 : 1);
+        }
+        y += rowH;
+    }
+
+    // Footer — portal link + shortcuts, pinned to the bottom.
+    y = footTop;
+    hairline(renderer, x, xR, y, 22);
+    y += 16;
+
+    const char* linkLabel = "Open web portal";
+    SDL_Color linkColor = portalLinkHover ? kBlueHover : kBlue;
+    int linkW = measureText(fontValue, linkLabel);
+    drawText(fontValue, x, y, linkLabel, linkColor);
+    if (portalLinkHover) {
+        SDL_SetRenderDrawColor(renderer, linkColor.r, linkColor.g, linkColor.b, 150);
+        SDL_RenderDrawLine(renderer, x, y + 17, x + linkW, y + 17);
+    }
+    portalLinkRect = {x - 4, y - 6, linkW + 8, 28}; // padded hit target
+    {
+        const char* host = "127.0.0.1:8080";
+        int hw = measureText(fontSmall, host);
+        drawText(fontSmall, xR - hw, y + 2, host, kFaint);
+    }
+    y += 32;
+
+    // Keyboard hints: KEY action · KEY action …
+    struct Hint { const char* key; const char* label; } hints[] = {
+        {"F", "Focus"}, {"I", "Info"}, {"Esc", "Quit"},
+    };
+    int hx = x;
+    for (const auto& h : hints) {
+        int kw = measureText(fontSmall, h.key);
+        SDL_Rect cap = {hx, y, kw + 12, 18};
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 26);
+        fillRoundRect(renderer, cap, 5);
+        SDL_SetRenderDrawColor(renderer, 10, 10, 12, 255);
+        SDL_Rect capIn = {cap.x + 1, cap.y + 1, cap.w - 2, cap.h - 2};
+        fillRoundRect(renderer, capIn, 4);
+        drawText(fontSmall, hx + 6, y + 2, h.key, kMute);
+        hx += cap.w + 6;
+        drawText(fontSmall, hx, y + 2, h.label, kFaint);
+        hx += measureText(fontSmall, h.label) + 14;
+    }
+}
+
+void EmuChrome::drawStatusLine(const EmuDebugInfo& debug) {
+    char line[128];
+    int n = std::snprintf(line, sizeof(line), "240×135 · %d×", scale);
+    if (debug.fps > 0.f && n < (int)sizeof(line))
+        n += std::snprintf(line + n, sizeof(line) - n, " · %.0f fps", (double)debug.fps);
+    if (debug.lvglTotal > 0 && n < (int)sizeof(line))
+        n += std::snprintf(line + n, sizeof(line) - n, " · mem %u%%", (unsigned)debug.lvglUsedPct);
+    if (screenOff && n < (int)sizeof(line))
+        n += std::snprintf(line + n, sizeof(line) - n, " · sleep");
+    else if (debug.sysState && n < (int)sizeof(line))
+        n += std::snprintf(line + n, sizeof(line) - n, " · %s", debug.sysState);
+
+    int tw = measureText(fontSmall, line);
+    drawText(fontSmall, (winW - sidebarW - tw) / 2, winH - 26, line, kFaint);
 }
 
 void EmuChrome::render(
@@ -379,8 +805,6 @@ void EmuChrome::render(
     if (focusMode) {
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-
-        SDL_Rect dst = {screenX, screenY, screenW, screenH};
         if (fb && !screenOff) {
             void* pixels;
             int pitch;
@@ -394,225 +818,21 @@ void EmuChrome::render(
                 }
                 SDL_UnlockTexture(screenTex);
             }
-            SDL_RenderCopy(renderer, screenTex, nullptr, &dst);
-        } else {
-            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-            SDL_RenderFillRect(renderer, &dst);
+            SDL_RenderCopy(renderer, screenTex, nullptr, &screenRect);
         }
         SDL_RenderPresent(renderer);
         return;
     }
 
-    // Dark neutral desk, subtly tinted by NeoPixel
-    const float tint = 0.14f;
-    Uint8 bgR = (Uint8)std::clamp((int)(18 + ledR * tint), 14, 56);
-    Uint8 bgG = (Uint8)std::clamp((int)(18 + ledG * tint), 14, 56);
-    Uint8 bgB = (Uint8)std::clamp((int)(20 + ledB * tint), 16, 60);
-    SDL_SetRenderDrawColor(renderer, bgR, bgG, bgB, 255);
+    setColor(renderer, kBg);
     SDL_RenderClear(renderer);
 
-    int bodyPadL = 20, bodyPadT = 24, bodyPadR = btnR * 2 + 32, bodyPadB = 24;
-    SDL_Rect shadow = {
-        screenX - bodyPadL + 3, screenY - bodyPadT + 5,
-        screenW + bodyPadL + bodyPadR, screenH + bodyPadT + bodyPadB
-    };
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 48);
-    SDL_RenderFillRect(renderer, &shadow);
+    drawDevice(fb, ledR, ledG, ledB);
 
-    SDL_Rect body = {
-        screenX - bodyPadL, screenY - bodyPadT,
-        screenW + bodyPadL + bodyPadR, screenH + bodyPadT + bodyPadB
-    };
-    SDL_SetRenderDrawColor(renderer, 28, 28, 32, 255);
-    SDL_RenderFillRect(renderer, &body);
-
-    SDL_Rect well = {screenX - 3, screenY - 3, screenW + 6, screenH + 6};
-    SDL_SetRenderDrawColor(renderer, 9, 9, 11, 255);
-    SDL_RenderFillRect(renderer, &well);
-
-    SDL_Rect dst = {screenX, screenY, screenW, screenH};
-    if (fb && !screenOff) {
-        void* pixels;
-        int pitch;
-        if (SDL_LockTexture(screenTex, nullptr, &pixels, &pitch) == 0) {
-            for (int y = 0; y < EMU_SCREEN_H; ++y) {
-                memcpy(
-                    static_cast<uint8_t*>(pixels) + y * pitch,
-                    fb + y * EMU_SCREEN_W,
-                    EMU_SCREEN_W * sizeof(uint16_t)
-                );
-            }
-            SDL_UnlockTexture(screenTex);
-        }
-        SDL_RenderCopy(renderer, screenTex, nullptr, &dst);
-        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 18);
-        SDL_RenderDrawRect(renderer, &dst);
-    } else {
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderFillRect(renderer, &dst);
-    }
-
-    // NeoPixel
-    int ledX = screenX + screenW - std::max(6, scale);
-    int ledY = screenY - std::max(10, 8 + scale);
-    int glowMax = std::clamp(10 + scale * 2, 12, 26);
-    for (int i = glowMax; i >= 4; i -= 2) {
-        float falloff = 1.f - (float)i / (float)(glowMax + 2);
-        Uint8 a = (Uint8)std::clamp((int)(falloff * falloff * 55), 6, 55);
-        SDL_SetRenderDrawColor(renderer, ledR, ledG, ledB, a);
-        fillCircle(renderer, ledX, ledY, i);
-    }
-    SDL_SetRenderDrawColor(renderer, ledR, ledG, ledB, 255);
-    fillCircle(renderer, ledX, ledY, std::max(3, scale));
-
-    const int idxMap[3] = {2, 1, 0};
-    for (int i = 0; i < 3; ++i)
-        drawButtonGlyph(renderer, i, btnCx, btnY[i], btnR, buttonDown[idxMap[i]]);
-
-    if (inspectorVisible && inspectorW > 0) {
-        // Panel slightly lifted from desk, inherits a whisper of LED tint
-        Uint8 panelR = lerpU8(bgR, 36, 0.55f);
-        Uint8 panelG = lerpU8(bgG, 36, 0.55f);
-        Uint8 panelB = lerpU8(bgB, 40, 0.55f);
-        SDL_Rect panel = {inspectorX, inspectorY, inspectorW, inspectorH};
-        SDL_SetRenderDrawColor(renderer, panelR, panelG, panelB, 255);
-        SDL_RenderFillRect(renderer, &panel);
-        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 14);
-        SDL_RenderDrawRect(renderer, &panel);
-
-        const SDL_Color ink{244, 244, 245, 255};
-        const SDL_Color mute{161, 161, 170, 255};
-        const SDL_Color faint{113, 113, 122, 255};
-        const SDL_Color link = portalLinkHover
-            ? SDL_Color{147, 197, 253, 255}
-            : SDL_Color{96, 165, 250, 255};
-        const SDL_Color danger{248, 113, 113, 255};
-
-        int x = inspectorX + 20;
-        int y = inspectorY + 18;
-        int w = inspectorW - 40;
-        int bottom = inspectorY + inspectorH - 16;
-        char line[96];
-
-        auto hasRoom = [&](int need) { return y + need <= bottom; };
-        auto divider = [&]() {
-            if (!hasRoom(20)) return;
-            SDL_SetRenderDrawColor(renderer, 255, 255, 255, 10);
-            SDL_RenderDrawLine(renderer, x, y, x + w, y);
-            y += 14;
-        };
-
-        drawText(fontTitle, x, y, "DeskHog", ink);
-        y += 26;
-        drawText(fontSmall, x, y, "Emulator", mute);
-        y += 24;
-        divider();
-
-        std::snprintf(line, sizeof(line), "240×135 · %dx", scale);
-        drawText(fontRegular, x, y, line, mute);
-        y += 22;
-
-        if (debug.fps > 0.f && hasRoom(22)) {
-            std::snprintf(line, sizeof(line), "%.0f fps", (double)debug.fps);
-            drawText(fontSmall, x, y, line, faint);
-            y += 20;
-        }
-
-        if (hasRoom(70)) {
-            drawText(fontSmall, x, y, "LED", faint);
-            y += 16;
-            SDL_Rect ledBar = {x, y, w, 5};
-            SDL_SetRenderDrawColor(renderer, ledR, ledG, ledB, 255);
-            SDL_RenderFillRect(renderer, &ledBar);
-            y += 12;
-            std::snprintf(line, sizeof(line), "#%02X%02X%02X", ledR, ledG, ledB);
-            drawText(fontRegular, x, y, line, ink);
-            y += 26;
-        }
-
-        if (hasRoom(56)) {
-            drawText(fontSmall, x, y, "PORTAL", faint);
-            y += 16;
-            const char* openLabel = "Open web portal";
-            int linkW = measureText(fontRegular, openLabel);
-            int linkH = 16;
-            portalLinkRect = {x, y - 1, linkW + 4, linkH + 4};
-            drawText(fontRegular, x, y, openLabel, link);
-            // Underline
-            SDL_SetRenderDrawColor(renderer, link.r, link.g, link.b, portalLinkHover ? 200 : 120);
-            SDL_RenderDrawLine(renderer, x, y + linkH, x + linkW, y + linkH);
-            y += 22;
-            drawText(fontSmall, x, y, "127.0.0.1:8080 · O", faint);
-            y += 24;
-        }
-
-        if (debug.lvglTotal > 0 && hasRoom(56)) {
-            drawText(fontSmall, x, y, "LVGL MEMORY", faint);
-            y += 16;
-            std::snprintf(line, sizeof(line), "%u%% used · %u free",
-                          (unsigned)debug.lvglUsedPct, (unsigned)debug.lvglFree);
-            SDL_Color memColor = debug.lvglUsedPct > 85 ? danger : ink;
-            drawText(fontRegular, x, y, line, memColor);
-            y += 20;
-            SDL_Rect track = {x, y, w, 3};
-            SDL_SetRenderDrawColor(renderer, 255, 255, 255, 18);
-            SDL_RenderFillRect(renderer, &track);
-            int fill = (int)(w * (debug.lvglUsedPct / 100.f));
-            if (fill > 0) {
-                SDL_Rect bar = {x, y, fill, 3};
-                SDL_SetRenderDrawColor(renderer, memColor.r, memColor.g, memColor.b, 255);
-                SDL_RenderFillRect(renderer, &bar);
-            }
-            y += 22;
-        }
-
-        if (hasRoom(44) && (debug.sysState || debug.cardCount > 0)) {
-            drawText(fontSmall, x, y, "STATE", faint);
-            y += 16;
-            if (debug.sysState) {
-                drawText(fontRegular, x, y, debug.sysState, ink);
-                y += 20;
-            }
-            if (debug.cardCount > 0 && hasRoom(20)) {
-                std::snprintf(line, sizeof(line), "Card %u / %u",
-                              (unsigned)(debug.cardIndex + 1),
-                              (unsigned)debug.cardCount);
-                drawText(fontRegular, x, y, line, mute);
-                y += 22;
-            }
-        }
-
-        if (hasRoom(40)) {
-            bool up = buttonDown[2], cen = buttonDown[1], dn = buttonDown[0];
-            char btnLine[48];
-            std::snprintf(btnLine, sizeof(btnLine), "%s  %s  %s",
-                          up ? "▲" : "·",
-                          cen ? "●" : "·",
-                          dn ? "▼" : "·");
-            drawText(fontSmall, x, y, "INPUT", faint);
-            y += 16;
-            drawText(fontRegular, x, y, btnLine, mute);
-            y += 22;
-        }
-
-        if (screenOff && hasRoom(22)) {
-            drawText(fontRegular, x, y, "Sleep", danger);
-            y += 22;
-        }
-
-        // Shortcuts footer when there's leftover room
-        if (hasRoom(72)) {
-            y = std::max(y + 4, bottom - 68);
-            divider();
-            drawText(fontSmall, x, y, "F focus · O portal", faint);
-            y += 16;
-            drawText(fontSmall, x, y, "Esc quit", faint);
-        } else if (hasRoom(36)) {
-            y = std::max(y + 4, bottom - 32);
-            divider();
-            drawText(fontSmall, x, y, "F focus · O portal", faint);
-        }
-    }
+    if (sidebarVisible)
+        drawSidebar(ledR, ledG, ledB, debug);
+    if (statusLineVisible)
+        drawStatusLine(debug);
 
     SDL_RenderPresent(renderer);
 }
