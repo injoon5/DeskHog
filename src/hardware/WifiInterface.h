@@ -3,13 +3,11 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <DNSServer.h>
-// #include <WebServer.h> // Removed this include
 #include "ConfigManager.h"
 #include "EventQueue.h"
 #include <functional>
-#include <vector> // Ensure vector is included for std::vector
+#include <vector>
 
-// Forward declarations
 class ProvisioningCard;
 
 // WiFi connection states
@@ -23,17 +21,13 @@ enum class WiFiState {
 // State change callback type
 typedef std::function<void(WiFiState)> WiFiStateCallback;
 
-// Removed NetworkInfo struct from here
-
 class WiFiInterface {
 public:
     // Nested NetworkInfo struct definition
     struct NetworkInfo {
         String ssid;
         int32_t rssi;
-        uint8_t encryptionType; // Corresponds to wifi_auth_mode_t like WIFI_AUTH_OPEN
-        // bool isHidden; // Optional
-        // int32_t channel; // Optional
+        uint8_t encryptionType; // wifi_auth_mode_t (e.g. WIFI_AUTH_OPEN)
     };
 
     // Constructor with EventQueue

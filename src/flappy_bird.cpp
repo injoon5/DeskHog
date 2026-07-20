@@ -7,29 +7,22 @@ FlappyBirdGame::FlappyBirdGame()
       start_message_label(nullptr), game_over_message_label(nullptr), score_label(nullptr),
       bird_y(BIRD_SIZE / 2), bird_velocity(0.0f), 
       current_game_state(GameState::PRE_GAME), score(0) {
-    Serial.println("[FlappyBird] Constructor called"); // DEBUG
     for (int i = 0; i < PIPE_COUNT; ++i) {
-        // pipes[i].top_asterisk_obj = nullptr;     // Old label pointer
-        // pipes[i].bottom_asterisk_obj = nullptr;  // Old label pointer
-        pipes[i].top_pipe_obj = nullptr;     // Initialize new member
-        pipes[i].bottom_pipe_obj = nullptr;  // Initialize new member
+        pipes[i].top_pipe_obj = nullptr;
+        pipes[i].bottom_pipe_obj = nullptr;
         pipes[i].scored = false;
     }
 }
 
 FlappyBirdGame::~FlappyBirdGame() {
-    Serial.println("[FlappyBird] Destructor called"); // DEBUG
     cleanup();
 }
 
 void FlappyBirdGame::setup(lv_obj_t* parent_screen) {
-    Serial.println("[FlappyBird] setup() called"); // DEBUG
     current_game_state = GameState::PRE_GAME;
     score = 0;
-    Serial.printf("[FlappyBird] Game state set to PRE_GAME, score reset to %d\n", score); // DEBUG
 
     if (!main_container) { 
-        Serial.println("[FlappyBird] Creating main_container"); // DEBUG
         main_container = lv_obj_create(parent_screen);
         lv_obj_remove_style_all(main_container);
         lv_obj_set_size(main_container, FB_SCREEN_WIDTH, FB_SCREEN_HEIGHT);
@@ -42,7 +35,6 @@ void FlappyBirdGame::setup(lv_obj_t* parent_screen) {
     }
 
     if (!bird_obj) { 
-        Serial.println("[FlappyBird] Creating bird_obj as square"); // DEBUG
         bird_obj = lv_obj_create(main_container); 
         
         lv_obj_set_size(bird_obj, BIRD_SIZE, BIRD_SIZE);
@@ -56,12 +48,10 @@ void FlappyBirdGame::setup(lv_obj_t* parent_screen) {
     bird_y = BIRD_SIZE / 2;
     bird_velocity = 0.0f;
     lv_obj_set_y(bird_obj, bird_y - BIRD_SIZE / 2);
-    Serial.printf("[FlappyBird] Bird initialized: logical_bird_y_center=%d, velocity=%.2f\n", bird_y, bird_velocity); // DEBUG
 
     reset_and_initialize_pipes();
 
     if (!start_message_label) {
-        Serial.println("[FlappyBird] Creating start_message_label"); // DEBUG
         start_message_label = lv_label_create(main_container);
         lv_obj_set_style_text_font(start_message_label, Style::loudNoisesFont(), 0);
         lv_obj_set_style_text_color(start_message_label, lv_color_white(), 0); 
@@ -75,7 +65,6 @@ void FlappyBirdGame::setup(lv_obj_t* parent_screen) {
         lv_obj_set_style_shadow_opa(start_message_label, LV_OPA_50, LV_PART_MAIN | LV_STATE_DEFAULT); // Semi-transparent shadow
     }
     lv_obj_clear_flag(start_message_label, LV_OBJ_FLAG_HIDDEN);
-    Serial.println("[FlappyBird] Start message visible"); // DEBUG
 
     if (game_over_message_label) { // Ensure shadow style is applied if game_over_message_label already exists
         lv_obj_add_flag(game_over_message_label, LV_OBJ_FLAG_HIDDEN);
@@ -84,11 +73,9 @@ void FlappyBirdGame::setup(lv_obj_t* parent_screen) {
         lv_obj_set_style_shadow_ofs_x(game_over_message_label, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_shadow_ofs_y(game_over_message_label, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_shadow_opa(game_over_message_label, LV_OPA_50, LV_PART_MAIN | LV_STATE_DEFAULT);
-        Serial.println("[FlappyBird] Game Over message hidden and styled"); // DEBUG
     }
 
     if (!score_label) {
-        Serial.println("[FlappyBird] Creating score_label"); // DEBUG
         score_label = lv_label_create(main_container);
         lv_obj_set_style_text_font(score_label, Style::loudNoisesFont(), 0);
         lv_obj_set_style_text_color(score_label, lv_color_white(), 0); 
@@ -105,7 +92,6 @@ void FlappyBirdGame::setup(lv_obj_t* parent_screen) {
 }
 
 void FlappyBirdGame::reset_and_initialize_pipes() {
-    Serial.println("[FlappyBird] reset_and_initialize_pipes() called"); // DEBUG
     srand(time(NULL)); 
     for (int i = 0; i < PIPE_COUNT; ++i) {
         pipes[i].x_position = FB_SCREEN_WIDTH + (i * HORIZONTAL_SPACING_BETWEEN_PIPES);
@@ -143,11 +129,9 @@ void FlappyBirdGame::reset_and_initialize_pipes() {
 }
 
 void FlappyBirdGame::loop() {
-    // Serial.printf("[FlappyBird] loop(), state: %d\n", (int)current_game_state); // DEBUG - Very noisy
     switch (current_game_state) {
         case GameState::PRE_GAME:
             if (Input::isCenterPressed()) {
-                Serial.println("[FlappyBird] Center pressed in PRE_GAME - starting game"); // DEBUG
                 current_game_state = GameState::ACTIVE;
                 if (start_message_label) {
                     lv_obj_add_flag(start_message_label, LV_OBJ_FLAG_HIDDEN);
@@ -165,7 +149,6 @@ void FlappyBirdGame::loop() {
 
         case GameState::GAME_OVER:
             if (Input::isCenterPressed()) {
-                Serial.println("[FlappyBird] Center pressed in GAME_OVER - restarting to PRE_GAME"); // DEBUG
                 setup(lv_obj_get_parent(main_container)); 
             }
             break;
@@ -175,7 +158,6 @@ void FlappyBirdGame::loop() {
 void FlappyBirdGame::handle_input() {
     if (current_game_state != GameState::ACTIVE) return;
     if (Input::isCenterPressed()) {
-        Serial.println("[FlappyBird] Flap! (Center pressed in ACTIVE state)"); // DEBUG
         bird_velocity = -1.59375f;
     }
 }
@@ -197,7 +179,6 @@ void FlappyBirdGame::update_game_state() {
     if (visual_bird_top_edge < 0) {
         bird_y = -Y_VISUAL_OFFSET + (BIRD_SIZE / 2); // Adjust logical bird_y so visual top is 0
         bird_velocity = 0;      
-        Serial.println("[FlappyBird] Bird visually clamped to top screen edge.");
         // Recalculate visual edges after clamping for immediate collision check integrity
         visual_bird_center_y = bird_y + Y_VISUAL_OFFSET;
         visual_bird_top_edge = visual_bird_center_y - BIRD_SIZE / 2;
@@ -208,7 +189,6 @@ void FlappyBirdGame::update_game_state() {
 
     // Check Top Boundary
     if (visual_bird_top_edge <= 0) {
-        Serial.printf("[FlappyBird] COLLISION TYPE: TOP BOUNDARY! visual_top_edge=%d <= 0. Game Over.\n", visual_bird_top_edge);
         current_game_state = GameState::GAME_OVER;
         if (!game_over_message_label) {
             game_over_message_label = lv_label_create(main_container);
@@ -230,7 +210,6 @@ void FlappyBirdGame::update_game_state() {
 
     // Check Bottom Boundary
     if (visual_bird_bottom_edge >= FB_SCREEN_HEIGHT) {
-        Serial.printf("[FlappyBird] COLLISION TYPE: BOTTOM BOUNDARY! visual_bottom_edge=%d >= %d. Game Over.\n", visual_bird_bottom_edge, FB_SCREEN_HEIGHT);
         current_game_state = GameState::GAME_OVER;
          if (!game_over_message_label) {
             game_over_message_label = lv_label_create(main_container);
@@ -264,8 +243,6 @@ void FlappyBirdGame::update_game_state() {
 
         if (bird_right > pipe_left && bird_left < pipe_right) {
             if (visual_bird_top_edge < top_pipe_visual_bottom_edge || visual_bird_bottom_edge > bottom_pipe_visual_top_edge) {
-                Serial.printf("[FlappyBird] COLLISION TYPE: PIPE %d! VisualBird(T:%d, B:%d) vs PipeGap(T:%d, B:%d). Game Over.\n", 
-                              i, visual_bird_top_edge, visual_bird_bottom_edge, top_pipe_visual_bottom_edge, bottom_pipe_visual_top_edge); 
                 current_game_state = GameState::GAME_OVER;
                  if (!game_over_message_label) {
                     game_over_message_label = lv_label_create(main_container);
@@ -320,7 +297,6 @@ void FlappyBirdGame::update_game_state() {
 }
 
 void FlappyBirdGame::render() {
-    // Serial.println("[FlappyBird] render() called"); // DEBUG - Very noisy
     if (bird_obj) {
         lv_obj_set_y(bird_obj, bird_y - BIRD_SIZE / 2);
     }
@@ -340,7 +316,6 @@ void FlappyBirdGame::render() {
 }
 
 void FlappyBirdGame::cleanup() {
-    Serial.println("[FlappyBird] cleanup() called"); // DEBUG
     if (main_container) {
         lv_obj_del(main_container); // This deletes children too (bird, pipes, labels)
         main_container = nullptr;
@@ -349,10 +324,8 @@ void FlappyBirdGame::cleanup() {
         game_over_message_label = nullptr;
         score_label = nullptr;
         for (int i = 0; i < PIPE_COUNT; ++i) {
-            // pipes[i].top_asterisk_obj = nullptr;     // Old
-            // pipes[i].bottom_asterisk_obj = nullptr;  // Old
-            pipes[i].top_pipe_obj = nullptr;     // Null out new members
-            pipes[i].bottom_pipe_obj = nullptr;  // Null out new members
+            pipes[i].top_pipe_obj = nullptr;
+            pipes[i].bottom_pipe_obj = nullptr;
         }
     }
 }

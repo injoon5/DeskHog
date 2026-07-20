@@ -4,12 +4,9 @@
 
 LineGraphRenderer::LineGraphRenderer()
     : _chart(nullptr), _series(nullptr) {
-    // Serial.println("[LineGraphRenderer] Constructor");
 }
 
 LineGraphRenderer::~LineGraphRenderer() {
-    // Serial.println("[LineGraphRenderer] Destructor");
-    // Relies on InsightCard calling clearElements before destruction.
 }
 
 void LineGraphRenderer::createElements(lv_obj_t* parent_container) {

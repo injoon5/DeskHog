@@ -1,27 +1,16 @@
 #pragma once
 
 #include <Arduino.h>
-#include <vector> // For std::vector
-
-// Attempt to signal ESPAsyncWebServer that WebServer-style definitions are present
-// #define _WEBSERVER_H_ // A common guard for WebServer libraries - REMOVING
-
-// Resolve HTTP_DELETE conflict between ESP-IDF and ESPAsyncWebServer
-// This might no longer be needed if the above define works, but we'll keep it for now - REMOVING
-// #ifdef HTTP_DELETE
-// #undef HTTP_DELETE
-// #endif
-
+#include <vector>
 #include <ESPAsyncWebServer.h>
 #include "ConfigManager.h"
 #include "hardware/WifiInterface.h"
-#include "html_portal.h"  // Include generated HTML header
-#include "EventQueue.h"   // Include the event queue
-#include "config/CardConfig.h"  // Include card configuration structures
-// #include "OtaManager.h" // Will be included in .cpp, forward declare here
+#include "html_portal.h"
+#include "EventQueue.h"
+#include "config/CardConfig.h"
 
-class OtaManager; // Forward declaration
-class CardController; // Forward declaration
+class OtaManager;
+class CardController;
 
 // Enum to represent different asynchronous actions the portal can perform
 enum class PortalAction {

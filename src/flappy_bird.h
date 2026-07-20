@@ -7,7 +7,7 @@
 // Basic game constants
 const int FB_SCREEN_WIDTH = 240;
 const int FB_SCREEN_HEIGHT = 135;
-const int BIRD_SIZE = 10; // Bird is a square - Original size
+const int BIRD_SIZE = 10;
 const int BIRD_X_POSITION = 30; // Fixed X position of the bird from the left
 
 // Pipe constants
@@ -25,8 +25,6 @@ enum class GameState {
 };
 
 struct PipePair {
-    // lv_obj_t* top_asterisk_obj;    // LVGL label for the top asterisk
-    // lv_obj_t* bottom_asterisk_obj; // LVGL label for the bottom asterisk
     lv_obj_t* top_pipe_obj;     // LVGL object for the top pipe rectangle
     lv_obj_t* bottom_pipe_obj;  // LVGL object for the bottom pipe rectangle
     float x_position;           
@@ -48,11 +46,10 @@ private:
     void handle_input();
     void update_game_state();
     void render();
-    void reset_and_initialize_pipes(); // New private method
+    void reset_and_initialize_pipes();
 
     lv_obj_t* main_container; // The root object for this game, to be added to CardNavigationStack
     lv_obj_t* bird_obj;
-    // Add other game elements like pipes, score label, etc.
     lv_obj_t* start_message_label;     // Label for "Press to Start"
     lv_obj_t* game_over_message_label; // Label for "Game Over"
     lv_obj_t* score_label;             // For displaying the score

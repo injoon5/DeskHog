@@ -17,12 +17,11 @@ public:
     void update();
     void reset();
 
-    // Placeholder for game states
     enum class GameState {
         StartScreen,
         Playing,
         Paused,
-        ServeDelay, // New state for delay before serve
+        ServeDelay,
         GameOver
     };
 
@@ -37,8 +36,6 @@ public:
     PlayerWinState getPlayerWinState() const;
     void setState(GameState state);
 
-    // Placeholder for paddle/ball positions and scores
-    // These will be fleshed out later
     int getPlayerScore() const;
     int getAiScore() const;
 

@@ -13,7 +13,6 @@
 #include "ui/ProvisioningCard.h"
 #include "ui/InsightCard.h"
 #include "ui/FriendCard.h"
-#include "ui/examples/HelloWorldCard.h"
 #include "ui/FlappyHogCard.h"
 #include "ui/NowPlayingCard.h"
 #include "ui/YearProgressCard.h"
@@ -84,12 +83,6 @@ public:
      * @return Pointer to provisioning card
      */
     ProvisioningCard* getProvisioningCard() { return provisioningCard; }
-
-    /**
-     * @brief Get the animation card
-     * @return Pointer to animation card
-     */
-    FriendCard* getAnimationCard() { return animationCard; }
 
     /**
      * @brief Get all insight cards
@@ -182,9 +175,6 @@ private:
     };
     std::unordered_map<CardType, std::vector<CardInstance>> dynamicCards; ///< All dynamic cards by type
     
-    // Legacy single instance tracking (for backwards compatibility during transition)
-    FriendCard* animationCard;       ///< Card for animations
-    
     // Display interface for thread safety
     DisplayInterface* displayInterface;  ///< Thread-safe display interface
     
@@ -196,17 +186,6 @@ private:
     std::vector<CardConfig> currentCardConfigs;      ///< Current card configuration from storage
     bool reconcileInProgress = false;                ///< Flag to prevent concurrent reconciliations
     
-    /**
-     * @brief Create and initialize the animation card
-     */
-    void createAnimationCard();
-    
-    /**
-     * @brief Create and initialize the hello world card
-     */
-    void createHelloWorldCard();
-    
-
     /**
      * @brief Handle WiFi-related events
      * @param event Event containing WiFi state

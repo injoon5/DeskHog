@@ -3,11 +3,14 @@ import os
 import sys
 import glob
 
-# Check if PIL (Pillow) is installed
 try:
     from PIL import Image
     import numpy as np
+    HAS_PIL = True
 except ImportError:
+    HAS_PIL = False
+
+def _warn_missing_pil():
     print("\n" + "="*60)
     print("WARNING: Sprite conversion skipped - PIL/Pillow not available")
     print("="*60)
@@ -21,7 +24,6 @@ except ImportError:
     print("  python3 png2c.py")
     print("\nContinuing build without sprite conversion...")
     print("="*60 + "\n")
-    sys.exit(0)  # Exit gracefully to allow build to continue
 
 def png_to_c_array(png_file, output_dir, var_name_override=None):
     """Convert PNG file to LVGL compatible C array"""
@@ -121,9 +123,12 @@ extern const lv_img_dsc_t sprite_{var_name};
 
 
 def main():
+    if not HAS_PIL:
+        _warn_missing_pil()
+        return
+
     print("PNG to LVGL Sprite Converter")
     print("============================")
-    
     
     # Create output directory if it doesn't exist
     output_dir = "include/sprites"
@@ -134,7 +139,7 @@ def main():
     
     if not png_files:
         print("No PNG files found in raw-png directory!")
-        sys.exit(1)
+        return
     
     print(f"Found {len(png_files)} PNG files to process")
     

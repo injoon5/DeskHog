@@ -14,7 +14,7 @@ static StaticJsonDocument<256> createFilter() {
     filter[JSON_KEY_RESULTS][0][JSON_KEY_QUERY][JSON_KEY_DISPLAY] = true;
     filter[JSON_KEY_RESULTS][0][JSON_KEY_QUERY][JSON_KEY_CHART_SETTINGS] = true;
     filter[JSON_KEY_RESULTS][0][JSON_KEY_QUERY][JSON_KEY_TABLE_SETTINGS] = true;
-    filter[JSON_KEY_RESULTS][0][JSON_KEY_FILTERS][JSON_KEY_INSIGHT] = true; // <--- FIX: Used JSON_KEY_INSIGHT
+    filter[JSON_KEY_RESULTS][0][JSON_KEY_FILTERS][JSON_KEY_INSIGHT] = true;
     filter[JSON_KEY_RESULTS][0][JSON_KEY_FILTERS][JSON_KEY_EVENTS] = true;
     filter[JSON_KEY_RESULTS][0][JSON_KEY_FILTERS][JSON_KEY_ACTIONS] = true;
     filter[JSON_KEY_RESULTS][0][JSON_KEY_FILTERS][JSON_KEY_FUNNEL_WINDOW_INTERVAL] = true;
@@ -65,7 +65,6 @@ InsightParser::InsightParser(const char* json) : doc(65536), valid(false) { // D
     // This is a "signature" check based on common, essential fields expected in an insight.
     JsonObjectConst firstInsightObject = resultsArray[0];
     if (firstInsightObject.isNull() ||
-        // REMOVED: !firstInsightObject.is<JsonObjectConst>() || // <--- FIX: Redundant and incorrect syntax for JsonObjectConst
         !firstInsightObject.containsKey(JSON_KEY_NAME) ||
         !firstInsightObject.containsKey(JSON_KEY_RESULT) ||
         !firstInsightObject.containsKey(JSON_KEY_QUERY))
@@ -289,7 +288,7 @@ bool InsightParser::private_hasFunnelStructure() const {
     if (filters.isNull()) return false;
 
     // Check if the insight type is explicitly set to FUNNELS
-    const char* insightType = filters[JSON_KEY_INSIGHT]; // <--- FIX: Used JSON_KEY_INSIGHT
+    const char* insightType = filters[JSON_KEY_INSIGHT];
     if (insightType && strcmp(insightType, JSON_VAL_INSIGHT_FUNNELS) == 0) {
         return true;
     }

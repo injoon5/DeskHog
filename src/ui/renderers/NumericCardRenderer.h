@@ -2,8 +2,8 @@
 #define NUMERIC_CARD_RENDERER_H
 
 #include "InsightRendererBase.h"
-#include "../Style.h" // Assuming Style.h is in src/ui/
-#include "NumberFormat.h" // Corrected path based on file search
+#include "../Style.h"
+#include "NumberFormat.h"
 
 class NumericCardRenderer : public InsightRendererBase {
 public:
@@ -16,13 +16,9 @@ public:
     bool areElementsValid() const override;
 
 private:
-    lv_obj_t* _value_label; // LVGL label object for displaying the numeric value
-    // Title is handled by InsightCard itself, this renderer only cares about the value display.
+    lv_obj_t* _value_label;
 
-    // Helper to format numbers (can be static or instance method)
-    // If NumberFormat utility is comprehensive, this might not be needed here.
-    // For now, assuming a local helper or direct use of NumberFormat.
     void formatNumericValue(double value, char* buffer, size_t buffer_size);
 };
 
-#endif // NUMERIC_CARD_RENDERER_H 
+#endif // NUMERIC_CARD_RENDERER_H

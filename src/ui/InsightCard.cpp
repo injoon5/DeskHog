@@ -1,6 +1,5 @@
 #include "InsightCard.h"
 #include "Style.h"
-#include "NumberFormat.h"
 #include <algorithm>
 #include "renderers/NumericCardRenderer.h"
 #include "renderers/LineGraphRenderer.h"

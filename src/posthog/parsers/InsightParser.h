@@ -1,12 +1,8 @@
 #pragma once
 
-// It's good practice to place ArduinoJson config flags before including the library
-// Ensure ARDUINOJSON_USE_PSRAM or ARDUINOJSON_ENABLE_PSRAM is defined in build_flags
-// e.g., in platformio.ini: build_flags = -DARDUINOJSON_USE_PSRAM
+// ArduinoJson config flags must come before the include
 #define ARDUINOJSON_DEFAULT_NESTING_LIMIT 50
 #include <ArduinoJson.h>
-
-// REMOVED: #define MAX_BREAKDOWNS 5 // This constant is likely defined elsewhere (e.g., InsightCard.h) using static constexpr
 
 /**
  * @class InsightParser

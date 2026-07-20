@@ -1,17 +1,14 @@
 #include "FunnelRenderer.h"
 #include "NumberFormat.h"
-#include <algorithm> // For std::min, std::max
+#include <algorithm>
 
 FunnelRenderer::FunnelRenderer()
     : _funnel_main_container(nullptr) {
     resetElementPointers();
-    initBreakdownColors(); // Initialize colors at construction
-    // Serial.println("[FunnelRenderer] Constructor");
+    initBreakdownColors();
 }
 
 FunnelRenderer::~FunnelRenderer() {
-    // Serial.println("[FunnelRenderer] Destructor");
-    // Relies on InsightCard calling clearElements.
 }
 
 void FunnelRenderer::resetElementPointers() {
@@ -27,14 +24,10 @@ void FunnelRenderer::resetElementPointers() {
 
 void FunnelRenderer::initBreakdownColors() {
     _breakdown_colors[0] = lv_color_hex(0x2980b9);  // Blue
-    _breakdown_colors[1] = lv_color_hex(0x8e44ad);  // Purple (was Green)
-    _breakdown_colors[2] = lv_color_hex(0xd35400);  // Orange (was Purple)
-    _breakdown_colors[3] = lv_color_hex(0xc0392b);  // Red (was Orange)
-    _breakdown_colors[4] = lv_color_hex(0x27ae60);  // Green (was Red)
-    // Ensure any unused slots get a default, though MAX_BREAKDOWNS should be respected
-    for (int i = 5; i < MAX_BREAKDOWNS; ++i) { // Should not run if MAX_BREAKDOWNS is 5
-        _breakdown_colors[i] = lv_color_hex(0x7f8c8d); // Gray for extra, if any
-    }
+    _breakdown_colors[1] = lv_color_hex(0x8e44ad);  // Purple
+    _breakdown_colors[2] = lv_color_hex(0xd35400);  // Orange
+    _breakdown_colors[3] = lv_color_hex(0xc0392b);  // Red
+    _breakdown_colors[4] = lv_color_hex(0x27ae60);  // Green
 }
 
 void FunnelRenderer::createElements(lv_obj_t* parent_container) {
@@ -95,22 +88,14 @@ void FunnelRenderer::createElements(lv_obj_t* parent_container) {
             lv_obj_add_flag(_funnel_bar_segments[i][j], LV_OBJ_FLAG_HIDDEN); // Initially hidden
         }
     }
-    // Serial.println("[FunnelRenderer] Funnel elements created successfully.");
 }
 
 void FunnelRenderer::updateDisplay(InsightParser& parser, const String& title_str, const char* prefix, const char* suffix) {
-    // prefix and suffix are ignored for FunnelRenderer.
-    Serial.printf("[FunnelRenderer] updateDisplay for title: %s\n", title_str.c_str()); // Verify this is called
-
     size_t raw_step_count = parser.getFunnelStepCount();
     size_t raw_breakdown_count = parser.getFunnelBreakdownCount();
-    Serial.printf("[FunnelRenderer] Parser reports: step_count = %u, breakdown_count = %u\n",
-                  (unsigned int)raw_step_count, (unsigned int)raw_breakdown_count);
 
     size_t step_count = std::min(raw_step_count, static_cast<size_t>(MAX_FUNNEL_STEPS));
     size_t breakdown_count = std::min(raw_breakdown_count, static_cast<size_t>(MAX_BREAKDOWNS));
-    Serial.printf("[FunnelRenderer] Effective: step_count = %u, breakdown_count = %u\n",
-                  (unsigned int)step_count, (unsigned int)breakdown_count);
 
     if (step_count == 0) {
         Serial.println("[FunnelRenderer] step_count is 0, hiding elements.");
@@ -281,12 +266,9 @@ void FunnelRenderer::updateDisplay(InsightParser& parser, const String& title_st
 }
 
 void FunnelRenderer::clearElements() {
-    // Expected to be called from LVGL UI thread.
-    // Serial.println("[FunnelRenderer] Clearing elements.");
     if (isValidLVGLObject(_funnel_main_container)) {
-        lv_obj_del(_funnel_main_container); // Deletes main container and all its children
+        lv_obj_del(_funnel_main_container);
     }
-    // All pointers to children are now invalid and should be nullified.
     resetElementPointers();
 }
 

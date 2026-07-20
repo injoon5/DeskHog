@@ -37,32 +37,26 @@ struct PsramAllocator {
 
     void* allocate(size_t size) {
         if (psramAvailable()) {
-            // Serial.printf("PsramAllocator: Attempting to allocate %u bytes from PSRAM\n", size);
             void* p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
             // if (!p) Serial.println("PsramAllocator: heap_caps_malloc failed!");
             return p;
         }
-        // Serial.printf("PsramAllocator: PSRAM not available, falling back to internal RAM for %u bytes\n", size);
         return malloc(size); // Fallback to internal RAM
     }
 
     void deallocate(void* pointer) {
         if (!pointer) return;
         if (esp_ptr_external_ram(pointer)) {
-            // Serial.println("PsramAllocator: Deallocating from PSRAM");
             heap_caps_free(pointer);
         } else {
-            // Serial.println("PsramAllocator: Deallocating from internal RAM");
             free(pointer);
         }
     }
 
     void* reallocate(void* ptr, size_t new_size) {
         if (esp_ptr_external_ram(ptr)) {
-            // Serial.printf("PsramAllocator: Reallocating from PSRAM, new size %u\n", new_size);
             return heap_caps_realloc(ptr, new_size, MALLOC_CAP_SPIRAM);
         } else {
-            // Serial.printf("PsramAllocator: Reallocating from internal RAM, new size %u\n", new_size);
             return realloc(ptr, new_size);
         }
     }
@@ -487,8 +481,6 @@ bool OtaManager::_ensureTimeSynced() {
 
 // Static task runners
 void OtaManager::_checkUpdateTaskRunner(void* pvParameters) {
-    Serial.println("DEBUG: _checkUpdateTaskRunner started.");
-        Serial.println("!!!!!!!!!! UPDATE TASK RUNNER - VERSION XYZ - CHECKING IN !!!!!!!!!!"); 
     OtaManager* self = static_cast<OtaManager*>(pvParameters);
     esp_task_wdt_config_t twdt_config_check = {
         .timeout_ms = 30000, // 30 seconds

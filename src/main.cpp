@@ -111,8 +111,6 @@ void lvglHandlerTask(void* parameter) {
     const TickType_t buttonCheckInterval = pdMS_TO_TICKS(50); // Check buttons every 50ms
     
     static unsigned long powerOffPressStartTime = 0;
-    // static bool upPressedState = false; // Unused
-    // static bool downPressedState = false; // Unused
 
     while (1) {
         // Handle LVGL tasks
@@ -142,9 +140,7 @@ void lvglHandlerTask(void* parameter) {
                 } else {
                     if (millis() - powerOffPressStartTime >= 2000) { // Held for 2 seconds
                         Serial.println("Simultaneous CENTER and DOWN hold for 2s detected. Entering deep sleep.");
-                        // Optional: Turn off display backlight or other peripherals before sleep
-                        // displayInterface->setBacklight(0); // Example if such a function exists
-			esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
+                        esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
                         esp_deep_sleep_start();
                     }
                 }

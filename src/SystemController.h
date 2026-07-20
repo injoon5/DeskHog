@@ -97,7 +97,7 @@ private:
      * Logs current state to Serial and calls all registered callbacks
      * with the current state. Only called when a state component actually changes.
      */
-    void notify_state_change();
+    void notifyStateChange();
     
     /**
      * @brief Get singleton instance

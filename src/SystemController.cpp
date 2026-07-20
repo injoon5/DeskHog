@@ -21,7 +21,7 @@ void SystemController::begin() {
 void SystemController::onWiFiStateChange(WiFiState new_state) {
     if (getInstance()->state.wifi_state != new_state) {
         getInstance()->state.wifi_state = new_state;
-        getInstance()->notify_state_change();
+        getInstance()->notifyStateChange();
     }
 }
 
@@ -58,26 +58,26 @@ ControllerState SystemController::getFullState() {
 void SystemController::setApiState(ApiState new_state) {
     if (getInstance()->state.api_state != new_state) {
         getInstance()->state.api_state = new_state;
-        getInstance()->notify_state_change();
+        getInstance()->notifyStateChange();
     }
 }
 
 void SystemController::setAuthState(AuthState new_state) {
     if (getInstance()->state.auth_state != new_state) {
         getInstance()->state.auth_state = new_state;
-        getInstance()->notify_state_change();
+        getInstance()->notifyStateChange();
     }
 }
 
 void SystemController::setSystemState(SystemState new_state) {
     if (getInstance()->state.sys_state != new_state) {
         getInstance()->state.sys_state = new_state;
-        getInstance()->notify_state_change();
+        getInstance()->notifyStateChange();
     }
 }
 
 // Notify state changes and log
-void SystemController::notify_state_change() {
+void SystemController::notifyStateChange() {
     auto* controller = getInstance();
     
     // Log state changes

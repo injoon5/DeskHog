@@ -1,17 +1,11 @@
 #include "ui/QuestionCard.h"
 #include "Style.h"
 
-/*--------------------------------------------------------------
- *  Helper – animation callback that moves a scrollable object
- *------------------------------------------------------------*/
 static void scroll_y_anim_cb(void * obj, int32_t v)
 {
     lv_obj_scroll_to_y(static_cast<lv_obj_t *>(obj), v, LV_ANIM_OFF);
 }
 
-/*--------------------------------------------------------------
- *  Constructor
- *------------------------------------------------------------*/
 QuestionCard::QuestionCard(lv_obj_t* parent)
     : _card(nullptr)
     , _background(nullptr)
@@ -22,7 +16,6 @@ QuestionCard::QuestionCard(lv_obj_t* parent)
     , _cont(nullptr)
     , _shadow_cont(nullptr)
 {
-    /* ---------- main card ----------- */
     _card = lv_obj_create(parent);
     if (!_card) return;
 
@@ -32,8 +25,6 @@ QuestionCard::QuestionCard(lv_obj_t* parent)
     lv_obj_set_style_border_width(_card, 0, 0);
     lv_obj_set_style_pad_all     (_card, 5, 0);
     lv_obj_set_style_margin_all  (_card, 0, 0);
-
-    /* ---------- background panel ---- */
     _background = lv_obj_create(_card);
     if (!_background) return;
 
@@ -44,12 +35,8 @@ QuestionCard::QuestionCard(lv_obj_t* parent)
 
     lv_obj_set_width (_background, lv_pct(100));
     lv_obj_set_height(_background, lv_pct(100));
-
-    /* ---------- 2 labels (shadow + main) ---------- */
     _label_shadow = createStyledLabel(_background, lv_color_black(),  0,  1);
     _label        = createStyledLabel(_background, lv_color_white(), -1,  0);
-
-    /* ---------- sample questions ------------------ */
     addQuestion("If you had to describe your last weekend using only 3 emojis, what would they be?");
     addQuestion("If your name were the acronym for your next job title (e.g., ANNIKA = Astronaut Navigating New Interstellar Knowledge Adventures), what would it stand for?");
     addQuestion("What\'s the last photo you took on your phone that you'd be willing to share and explain?");
@@ -62,9 +49,6 @@ QuestionCard::QuestionCard(lv_obj_t* parent)
         setText(_questions[0].c_str());
 }
 
-/*--------------------------------------------------------------
- *  Label creator – wraps text & adds symmetric padding
- *------------------------------------------------------------*/
 lv_obj_t* QuestionCard::createStyledLabel(lv_obj_t* parent,
                                           lv_color_t  color,
                                           int16_t     x_offset,
@@ -99,7 +83,6 @@ lv_obj_t* QuestionCard::createStyledLabel(lv_obj_t* parent,
     return label;
 }
 
-/*--------------------------------------------------------------*/
 QuestionCard::~QuestionCard()
 {
     if (isValidObject(_card)) {
@@ -108,12 +91,10 @@ QuestionCard::~QuestionCard()
     }
 }
 
-/*--------------------------------------------------------------*/
 lv_obj_t* QuestionCard::getCard()            { return _card; }
 
 void QuestionCard::addQuestion(const char* q){ _questions.push_back(q); }
 
-/*--------------------------------------------------------------*/
 void QuestionCard::setText(const char* txt)
 {
     if (_label)        lv_label_set_text(_label, txt);
@@ -121,7 +102,6 @@ void QuestionCard::setText(const char* txt)
     startScrolling();
 }
 
-/*--------------------------------------------------------------*/
 void QuestionCard::cycleNextQuestion()
 {
     if (_questions.empty()) return;
@@ -142,17 +122,12 @@ void QuestionCard::cycleNextQuestion()
         0);
 }
 
-/*--------------------------------------------------------------*/
 bool QuestionCard::handleButtonPress(uint8_t button)
 {
     if (button == 1) { cycleNextQuestion(); return true; }
     return false;
 }
 
-/*--------------------------------------------------------------
- *  Scroll animation – moves the *containers* up & down
- *  at a constant pixel‑per‑second speed
- *------------------------------------------------------------*/
 void QuestionCard::startScrolling()
 {
     if (!_cont || !_label) return;
@@ -169,8 +144,6 @@ void QuestionCard::startScrolling()
 
     lv_coord_t distance = label_h + pad_top + pad_bottom - cont_h;
     if (distance <= 0) return;           // no scrolling needed
-
-    /* --- constant speed calculation --------------------------- */
     constexpr uint32_t kPixelsPerSecond = 40;           // adjust to taste
     uint32_t duration_ms = static_cast<uint32_t>(
         (distance * 1000) / kPixelsPerSecond);
@@ -204,7 +177,6 @@ void QuestionCard::startScrolling()
     }
 }
 
-/*--------------------------------------------------------------*/
 bool QuestionCard::isValidObject(lv_obj_t* obj) const
 {
     return obj && lv_obj_is_valid(obj);

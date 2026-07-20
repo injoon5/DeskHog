@@ -2,27 +2,13 @@
 #include "ConfigManager.h"
 #include "hardware/WifiInterface.h"
 #include "EventQueue.h"
-#include "OtaManager.h" // Required for OtaManager interaction
-#include "ui/CardController.h" // Required for CardController interaction
-#include "html_portal.h"  // For portal HTML
-#include <ArduinoJson.h>  // For JSON responses
-#include <pgmspace.h> // For PROGMEM
-#include <vector> // For std::vector (action queue)
+#include "OtaManager.h"
+#include "ui/CardController.h"
+#include "html_portal.h"
+#include <ArduinoJson.h>
+#include <pgmspace.h>
+#include <vector>
 
-// Max size for the action queue
-const size_t MAX_ACTION_QUEUE_SIZE = 5; // Define a reasonable limit
-
-// Action queue structure
-struct QueuedAction { // Defined globally in this .cpp file
-    PortalAction action;
-    String param1;
-    String param2;
-};
-
-// Forward declaration if QueuedAction is used before full definition within the class
-// struct QueuedAction; // Not strictly needed if defined before first use or within class scope directly
-
-// Definition for portalActionToString
 const char* portalActionToString(PortalAction action) {
     switch (action) {
         case PortalAction::NONE: return "NONE";
@@ -31,71 +17,51 @@ const char* portalActionToString(PortalAction action) {
         case PortalAction::SAVE_DEVICE_CONFIG: return "SAVE_DEVICE_CONFIG";
         case PortalAction::CHECK_OTA_UPDATE: return "CHECK_OTA_UPDATE";
         case PortalAction::START_OTA_UPDATE: return "START_OTA_UPDATE";
-        default: return "UNKNOWN_ACTION"; // Good practice for a default
+        default: return "UNKNOWN_ACTION";
     }
 }
 
-// Constructor
 CaptivePortal::CaptivePortal(ConfigManager& configManager, WiFiInterface& wifiInterface, EventQueue& eventQueue, OtaManager& otaManager, CardController& cardController)
     : _server(80),
       _configManager(configManager),
       _wifiInterface(wifiInterface),
       _eventQueue(eventQueue),
-      _otaManager(otaManager), // Initialize the OtaManager reference
-      _cardController(cardController), // Initialize the CardController reference
+      _otaManager(otaManager),
+      _cardController(cardController),
       _lastScanTime(0),
       _action_in_progress(PortalAction::NONE),
       _last_action_completed(PortalAction::NONE),
       _last_action_was_success(false),
       _last_action_message(""),
-      _action_queue() { // Initialize the action queue vector (assuming _action_queue is a member declared in CaptivePortal.h)
+      _action_queue() {
 }
 
 void CaptivePortal::begin() {
-    // Serial.println("CaptivePortal::begin() - START"); // DEBUG REMOVED
-
-    // Perform initial WiFi scan
     performWiFiScan();
 
-    // CORS Preflight handler for all relevant routes
-    // Needs to be defined before the actual GET/POST handlers for the same paths.
+    // CORS preflight handlers
     _server.on("/save-wifi", HTTP_OPTIONS, std::bind(&CaptivePortal::handleCorsPreflight, this, std::placeholders::_1));
     _server.on("/save-device-config", HTTP_OPTIONS, std::bind(&CaptivePortal::handleCorsPreflight, this, std::placeholders::_1));
     _server.on("/start-update", HTTP_OPTIONS, std::bind(&CaptivePortal::handleCorsPreflight, this, std::placeholders::_1));
-    // _server.on("/check-update", HTTP_OPTIONS, std::bind(&CaptivePortal::handleCorsPreflight, this, std::placeholders::_1)); // Usually GET, but if POST later
-    // _server.on("/update-status", HTTP_OPTIONS, std::bind(&CaptivePortal::handleCorsPreflight, this, std::placeholders::_1)); // Usually GET
 
-    // Setup page
     _server.on("/", HTTP_GET, std::bind(&CaptivePortal::handleRoot, this, std::placeholders::_1));
-
-    // New API status endpoint
-    // Serial.println("Registering /api/status..."); // DEBUG REMOVED
     _server.on("/api/status", HTTP_GET, std::bind(&CaptivePortal::handleApiStatus, this, std::placeholders::_1));
 
-    // New async action triggering endpoints
-    // Serial.println("Registering /api/actions/start-wifi-scan..."); // DEBUG REMOVED
     _server.on("/api/actions/start-wifi-scan", HTTP_POST, std::bind(&CaptivePortal::handleRequestWifiScan, this, std::placeholders::_1));
     _server.on("/api/actions/save-wifi", HTTP_POST, std::bind(&CaptivePortal::handleRequestSaveWifi, this, std::placeholders::_1));
     _server.on("/api/actions/save-device-config", HTTP_POST, std::bind(&CaptivePortal::handleRequestSaveDeviceConfig, this, std::placeholders::_1));
-    // Serial.println("Registering /api/actions/check-ota-update..."); // DEBUG REMOVED
     _server.on("/api/actions/check-ota-update", HTTP_POST, std::bind(&CaptivePortal::handleRequestCheckOtaUpdate, this, std::placeholders::_1));
     _server.on("/api/actions/start-ota-update", HTTP_POST, std::bind(&CaptivePortal::handleRequestStartOtaUpdate, this, std::placeholders::_1));
 
-    // WiFi actions
     _server.on("/scan-networks", HTTP_GET, std::bind(&CaptivePortal::handleScanNetworks, this, std::placeholders::_1));
-
-    // Device config actions
     _server.on("/get-device-config", HTTP_GET, std::bind(&CaptivePortal::handleGetDeviceConfig, this, std::placeholders::_1));
 
-
-    // Card management actions
     _server.on("/api/cards/definitions", HTTP_GET, std::bind(&CaptivePortal::handleGetCardDefinitions, this, std::placeholders::_1));
     _server.on("/api/cards/configured", HTTP_GET, std::bind(&CaptivePortal::handleGetConfiguredCards, this, std::placeholders::_1));
     _server.on("/api/cards/configured", HTTP_POST, 
               std::bind(&CaptivePortal::handleSaveConfiguredCards, this, std::placeholders::_1),
               NULL,
               [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total){
-                  // Store body data as a parameter for later processing
                   request->_tempObject = malloc(len + 1);
                   if(request->_tempObject != NULL){
                       memcpy(request->_tempObject, data, len);
@@ -103,7 +69,6 @@ void CaptivePortal::begin() {
                   }
               });
 
-    // OTA Update actions
     _server.on("/check-update", HTTP_GET, std::bind(&CaptivePortal::handleCheckUpdate, this, std::placeholders::_1));
     _server.on("/start-update", HTTP_POST, std::bind(&CaptivePortal::handleStartUpdate, this, std::placeholders::_1));
     _server.on("/update-status", HTTP_GET, std::bind(&CaptivePortal::handleUpdateStatus, this, std::placeholders::_1));
@@ -116,13 +81,10 @@ void CaptivePortal::begin() {
     _server.on("/mobile/status.php", HTTP_GET, std::bind(&CaptivePortal::handleCaptivePortal, this, std::placeholders::_1)); // Some Androids
     _server.on("/ncsi.txt", HTTP_GET, std::bind(&CaptivePortal::handleCaptivePortal, this, std::placeholders::_1)); // NCSI
 
-    // Not found handler
     _server.onNotFound(std::bind(&CaptivePortal::handle404, this, std::placeholders::_1));
 
-    // Serial.println("CaptivePortal _server.begin() called."); // DEBUG REMOVED
     _server.begin();
-    // Serial.println("CaptivePortal _server.begin() FINISHED. Server should be running."); // DEBUG REMOVED
-    Serial.println("Captive Portal HTTP server started (Async Refactor).");
+    Serial.println("Captive Portal HTTP server started.");
 }
 
 void CaptivePortal::handleCorsPreflight(AsyncWebServerRequest *request) {
@@ -375,157 +337,97 @@ void CaptivePortal::handleUpdateStatus(AsyncWebServerRequest *request) {
     request->send(response);
 }
 
-// --- New method to process async operations ---
-// This should be called periodically from a task (e.g., portalTaskFunction in main.cpp)
 void CaptivePortal::processAsyncOperations() {
-    
-    if (_action_in_progress != PortalAction::NONE && !_action_queue.empty()) {
-        // This condition implies an action was set as _action_in_progress by requestAction,
-        // but processAsyncOperations hasn't completed it yet (or another action is still truly in progress from a previous cycle).
-        // We only want to start a new action from the queue if the *portal itself* is not mid-processing an action from a *previous* call to processAsyncOperations.
-        // The _action_in_progress set by requestAction is more of an optimistic "request pending" state for the UI.
-        // The true gate for starting new work here is if the *actual processing machinery* is idle.
-        // For now, the original logic is: if _action_in_progress is NOT NONE (set by previous cycle of this func), return.
-        // If it WAS set by requestAction but this function is now running, we should process from queue.
-        // Let's refine the gate: only proceed if no *true* async op from this function is pending.
-        // The current _action_in_progress set by requestAction should NOT prevent dequeuing.
-        // The real check should be if a previous call to this function set _action_in_progress and hasn't cleared it.
-        // However, the current code structure IS: if _action_in_progress is anything but NONE, return.
-        // This is the part that needs to align with the immediate _action_in_progress update in requestAction.
-
-        // If _action_in_progress was set by requestAction(), it signals a *request* is pending.
-        // The actual processing of that request starts here by dequeuing.
-        // The original `if (_action_in_progress != PortalAction::NONE) { return; }` was too simple
-        // if requestAction() also sets _action_in_progress immediately.
-
-        // Corrected logic: if there is something in the queue, we process it, 
-        // regardless of _action_in_progress set by requestAction, as that's just a UI hint.
-        // The _action_in_progress will be properly managed by *this* function upon completion.
+    if (_action_queue.empty()) {
+        return;
     }
 
-    if (!_action_queue.empty()) {
-        Serial.println("DEBUG: Action queue is not empty, processing next action.");
-        QueuedAction current_queued_action = _action_queue.front();
-        _action_queue.erase(_action_queue.begin()); // Dequeue
+    QueuedAction current_queued_action = _action_queue.front();
+    _action_queue.erase(_action_queue.begin());
 
-        PortalAction actionToProcess = current_queued_action.action;
+    PortalAction actionToProcess = current_queued_action.action;
+    bool currentActionSuccess = false;
+    String currentActionMessage = "Action failed or not implemented.";
 
-        Serial.printf("Processing action from queue: %s (Enum Value: %d)\n", portalActionToString(actionToProcess), static_cast<int>(actionToProcess));
-
-        bool currentActionSuccess = false;
-        String currentActionMessage = "Action failed or not implemented.";
-
-        Serial.println("DEBUG: CaptivePortal - About to enter action processing switch statement.");
-        switch (actionToProcess) {
-            case PortalAction::SCAN_WIFI:
-                performWiFiScan(); 
-                currentActionSuccess = true;
-                currentActionMessage = "WiFi scan completed.";
-                break;
-            case PortalAction::SAVE_WIFI: {
-                String ssid = current_queued_action.param1; // Use from QueuedAction
-                String password = current_queued_action.param2; // Use from QueuedAction
-                if (!ssid.isEmpty()) {
-                    Serial.printf("Saving WiFi credentials for SSID: %s\n", ssid.c_str());
-                    if (_configManager.saveWiFiCredentials(ssid, password)) {
-                        _eventQueue.publishEvent(EventType::WIFI_CREDENTIALS_FOUND, ssid);
-                        currentActionSuccess = true;
-                        currentActionMessage = "WiFi credentials saved for " + ssid;
-                    } else {
-                        currentActionMessage = "Failed to save WiFi credentials.";
-                    }
-                } else {
-                    currentActionMessage = "SSID cannot be empty for SAVE_WIFI.";
-                }
-                // _pending_param1 = ""; _pending_param2 = ""; // Not needed now
-                break;
-            }
-            case PortalAction::SAVE_DEVICE_CONFIG: {
-                String teamIdStr = current_queued_action.param1; // Use from QueuedAction
-                String apiKey = current_queued_action.param2;    // Use from QueuedAction
-                String region = current_queued_action.param3;   // Use from QueuedAction
-                if (!teamIdStr.isEmpty()) {
-                    _configManager.setTeamId(teamIdStr.toInt());
-                    if (!apiKey.isEmpty() && apiKey.indexOf("********") == -1) {
-                        _configManager.setApiKey(apiKey);
-                    }
-                    if(!region.isEmpty()) {
-                        _configManager.setRegion(region);
-                    }
+    switch (actionToProcess) {
+        case PortalAction::SCAN_WIFI:
+            performWiFiScan();
+            currentActionSuccess = true;
+            currentActionMessage = "WiFi scan completed.";
+            break;
+        case PortalAction::SAVE_WIFI: {
+            String ssid = current_queued_action.param1;
+            String password = current_queued_action.param2;
+            if (!ssid.isEmpty()) {
+                Serial.printf("Saving WiFi credentials for SSID: %s\n", ssid.c_str());
+                if (_configManager.saveWiFiCredentials(ssid, password)) {
+                    _eventQueue.publishEvent(EventType::WIFI_CREDENTIALS_FOUND, ssid);
                     currentActionSuccess = true;
-                    currentActionMessage = "Device configuration saved.";
+                    currentActionMessage = "WiFi credentials saved for " + ssid;
                 } else {
-                    currentActionMessage = "Team ID cannot be empty.";
+                    currentActionMessage = "Failed to save WiFi credentials.";
                 }
-                 // _pending_param1 = ""; _pending_param2 = ""; // Not needed now
-                break;
+            } else {
+                currentActionMessage = "SSID cannot be empty for SAVE_WIFI.";
             }
-            case PortalAction::CHECK_OTA_UPDATE:
-                Serial.println("DEBUG: Case PortalAction::CHECK_OTA_UPDATE reached in processAsyncOperations.");
-                if (_otaManager.checkForUpdate()) { 
-                    currentActionSuccess = true; 
-                    currentActionMessage = "OTA update check successfully initiated with OtaManager.";
-                } else {
-                    currentActionSuccess = false; // Explicitly false
-                    UpdateStatus status = _otaManager.getStatus();
-                    currentActionMessage = "Portal failed to initiate OTA update check with OtaManager. OtaManager status: " + status.message;
-                }
-                break;
-            case PortalAction::START_OTA_UPDATE: {
-                Serial.println("DEBUG: CaptivePortal - *** EXECUTION HAS REACHED START_OTA_UPDATE CASE ***"); // New very first line
-                Serial.println("DEBUG: CaptivePortal - START_OTA_UPDATE case entered.");
-                UpdateInfo lastCheck = _otaManager.getLastCheckResult();
-                Serial.println("DEBUG: CaptivePortal - Got lastCheck result from OtaManager.");
-                Serial.printf("DEBUG: CaptivePortal - lastCheck.updateAvailable: %d, downloadUrl empty: %d, URL: %s\n", lastCheck.updateAvailable, lastCheck.downloadUrl.isEmpty(), lastCheck.downloadUrl.c_str());
-
-                if (lastCheck.updateAvailable && !lastCheck.downloadUrl.isEmpty()) {
-                    Serial.println("DEBUG: CaptivePortal - Conditions met to call _otaManager.beginUpdate().");
-                    bool updateBegun = _otaManager.beginUpdate(lastCheck.downloadUrl);
-                    Serial.printf("DEBUG: CaptivePortal - _otaManager.beginUpdate() returned: %s\n", updateBegun ? "true" : "false");
-                    if (updateBegun) { 
-                        currentActionSuccess = true;
-                        currentActionMessage = "OTA update process started. Poll /api/status for progress.";
-                        Serial.println("DEBUG: CaptivePortal - OTA update process reported as started by beginUpdate.");
-                    } else {
-                        Serial.println("DEBUG: CaptivePortal - _otaManager.beginUpdate() returned false. Getting OtaManager status...");
-                        UpdateStatus status = _otaManager.getStatus();
-                        Serial.println("DEBUG: CaptivePortal - Got OtaManager status after beginUpdate failed.");
-                        currentActionMessage = "Failed to start OTA update: " + status.message;
-                        Serial.printf("DEBUG: CaptivePortal - OTA beginUpdate failed. Portal's message: %s\n", currentActionMessage.c_str());
-                    }
-                } else if (!lastCheck.updateAvailable) {
-                    currentActionSuccess = false; // Ensure success is false
-                    currentActionMessage = "No OTA update available to start.";
-                    Serial.println("DEBUG: CaptivePortal - No OTA update available according to lastCheck.");
-                } else { // This implies updateAvailable is true, but downloadUrl is empty
-                    currentActionSuccess = false; // Ensure success is false
-                    currentActionMessage = "OTA update available, but download URL is missing.";
-                    Serial.println("DEBUG: CaptivePortal - OTA update available, but download URL is missing according to lastCheck.");
-                }
-                Serial.println("DEBUG: CaptivePortal - Exiting START_OTA_UPDATE case logic.");
-                break;
-            }
-            case PortalAction::NONE:
-                // Should not happen
-                break;
+            break;
         }
-        
-        _last_action_completed = actionToProcess;
-        _last_action_was_success = currentActionSuccess;
-        _last_action_message = currentActionMessage;
-        _action_in_progress = PortalAction::NONE; // Mark PORTAL as done with this action processing cycle.
-        Serial.printf("Finished processing action: %s, Success: %d, Msg: %s\n", portalActionToString(actionToProcess), currentActionSuccess, currentActionMessage.c_str());
+        case PortalAction::SAVE_DEVICE_CONFIG: {
+            String teamIdStr = current_queued_action.param1;
+            String apiKey = current_queued_action.param2;
+            String region = current_queued_action.param3;
+            if (!teamIdStr.isEmpty()) {
+                _configManager.setTeamId(teamIdStr.toInt());
+                if (!apiKey.isEmpty() && apiKey.indexOf("********") == -1) {
+                    _configManager.setApiKey(apiKey);
+                }
+                if (!region.isEmpty()) {
+                    _configManager.setRegion(region);
+                }
+                currentActionSuccess = true;
+                currentActionMessage = "Device configuration saved.";
+            } else {
+                currentActionMessage = "Team ID cannot be empty.";
+            }
+            break;
+        }
+        case PortalAction::CHECK_OTA_UPDATE:
+            if (_otaManager.checkForUpdate()) {
+                currentActionSuccess = true;
+                currentActionMessage = "OTA update check successfully initiated with OtaManager.";
+            } else {
+                UpdateStatus status = _otaManager.getStatus();
+                currentActionMessage = "Portal failed to initiate OTA update check with OtaManager. OtaManager status: " + status.message;
+            }
+            break;
+        case PortalAction::START_OTA_UPDATE: {
+            UpdateInfo lastCheck = _otaManager.getLastCheckResult();
+            if (lastCheck.updateAvailable && !lastCheck.downloadUrl.isEmpty()) {
+                if (_otaManager.beginUpdate(lastCheck.downloadUrl)) {
+                    currentActionSuccess = true;
+                    currentActionMessage = "OTA update process started. Poll /api/status for progress.";
+                } else {
+                    UpdateStatus status = _otaManager.getStatus();
+                    currentActionMessage = "Failed to start OTA update: " + status.message;
+                }
+            } else if (!lastCheck.updateAvailable) {
+                currentActionMessage = "No OTA update available to start.";
+            } else {
+                currentActionMessage = "OTA update available, but download URL is missing.";
+            }
+            break;
+        }
+        case PortalAction::NONE:
+            break;
     }
+
+    _last_action_completed = actionToProcess;
+    _last_action_was_success = currentActionSuccess;
+    _last_action_message = currentActionMessage;
+    _action_in_progress = PortalAction::NONE;
 }
 
-// --- New /api/status endpoint ---
 void CaptivePortal::handleApiStatus(AsyncWebServerRequest *request) {
-    // Serial.println("/api/status HANDLER CALLED"); // Removed to reduce log spam
-    // REMOVE SIMPLIFIED TEST BLOCK
-    // request->send(200, "text/plain", "API Status OK - Simplified"); 
-    // return; 
-
-    // RESTORE ORIGINAL FULL LOGIC
     DynamicJsonDocument doc(4096); 
 
     JsonObject portalObj = doc.createNestedObject("portal");

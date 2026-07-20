@@ -32,29 +32,23 @@ CardController::CardController(
     eventQueue(eventQueue),
     cardStack(nullptr),
     provisioningCard(nullptr),
-    animationCard(nullptr),
     displayInterface(nullptr),
     dynamicCards()
 {
 }
 
 CardController::~CardController() {
-    // Clean up any allocated resources
     delete cardStack;
     cardStack = nullptr;
     
     delete provisioningCard;
     provisioningCard = nullptr;
     
-    delete animationCard;
-    animationCard = nullptr;
-    
     // Use mutex if available before cleaning up dynamic cards
     if (displayInterface && displayInterface->getMutexPtr()) {
         xSemaphoreTake(*(displayInterface->getMutexPtr()), portMAX_DELAY);
     }
     
-    // Clean up all dynamic cards using unified system
     for (auto& [cardType, cards] : dynamicCards) {
         for (auto& cardInstance : cards) {
             delete cardInstance.handler;
@@ -62,7 +56,6 @@ CardController::~CardController() {
     }
     dynamicCards.clear();
     
-    // Release mutex if we took it
     if (displayInterface && displayInterface->getMutexPtr()) {
         xSemaphoreGive(*(displayInterface->getMutexPtr()));
     }
@@ -147,31 +140,6 @@ void CardController::setDisplayInterface(DisplayInterface* display) {
     }
 }
 
-// Create an animation card with the walking sprites
-void CardController::createAnimationCard() {
-    if (!displayInterface || !displayInterface->takeMutex(portMAX_DELAY)) {
-        return;
-    }
-    
-    // Create new animation card
-    animationCard = new FriendCard(
-        screen
-    );
-    
-    // Add to navigation stack
-    cardStack->addCard(animationCard->getCard());
-    
-    // Register the animation card as an input handler
-    cardStack->registerInputHandler(animationCard->getCard(), animationCard);
-    
-    displayInterface->giveMutex();
-}
-
-
-
-
-
-// Handle WiFi events
 void CardController::handleWiFiEvent(const Event& event) {
     if (!displayInterface || !displayInterface->takeMutex(portMAX_DELAY)) {
         return;
@@ -259,18 +227,11 @@ void CardController::initializeCardTypes() {
     friendDef.configInputLabel = "";
     friendDef.uiDescription = "Get reassurance from Max the hedgehog";
     friendDef.factory = [this](const String& configValue) -> lv_obj_t* {
-        // Create new friend card (ignore configValue for now)
         FriendCard* newCard = new FriendCard(screen);
         
         if (newCard && newCard->getCard()) {
-            // Add to unified tracking system
             CardInstance instance{newCard, newCard->getCard()};
             dynamicCards[CardType::FRIEND].push_back(instance);
-            
-            // Keep legacy pointer for backwards compatibility
-            animationCard = newCard;
-            
-            // Register as input handler
             cardStack->registerInputHandler(newCard->getCard(), newCard);
             return newCard->getCard();
         }
@@ -577,9 +538,6 @@ void CardController::reconcileCards(const std::vector<CardConfig>& newConfigs) {
             }
         }
         dynamicCards.clear();
-        
-        // Clear legacy pointer
-        animationCard = nullptr;
         
         // Force LVGL to process all pending operations
         lv_refr_now(NULL);
