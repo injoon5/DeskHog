@@ -13,7 +13,7 @@ struct NowPlayingData {
     bool isPlaying;
     bool valid;
     
-    NowPlayingData() : valid(false), isPlaying(false) {}
+    NowPlayingData() : isPlaying(false), valid(false) {}
 };
 
 class NowPlayingClient {

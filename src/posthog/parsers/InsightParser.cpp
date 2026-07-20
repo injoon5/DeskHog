@@ -26,7 +26,7 @@ static StaticJsonDocument<256> createFilter() {
 InsightParser::InsightParser(const char* json) : doc(65536), valid(false) { // DynamicJsonDocument will allocate 64KB
     static StaticJsonDocument<256> filter = createFilter(); // Static filter for efficiency
 
-#ifdef ARDUINO
+#if defined(ARDUINO) && !defined(DESKHOG_SIM)
     if (psramFound()) {
         size_t psramSize = ESP.getPsramSize();
         size_t psramFree = ESP.getFreePsram();

@@ -4,10 +4,12 @@
 #include "InputHandler.h"
 #include "../config/CardConfig.h"
 #include "EventQueue.h"
+#include "hardware/TimeService.h"
 
 class YearProgressCard : public InputHandler {
 public:
-    YearProgressCard(lv_obj_t* parent, EventQueue& eventQueue, const String& timezone_config = "Seoul");
+    YearProgressCard(lv_obj_t* parent, EventQueue& eventQueue, TimeService& timeService,
+                     const String& timezone_config = "Seoul");
     ~YearProgressCard();
     
     lv_obj_t* getCard() const { return _card; }
@@ -20,10 +22,10 @@ private:
     void onEvent(const Event& event);
     void updateYearProgress();
     float calculateYearProgress();
-    void requestTimeSync();
-    bool isWiFiConnected();
+    void applyTimezone();
     
     EventQueue& _event_queue;
+    TimeService& _time_service;
     
     lv_obj_t* _card;
     lv_obj_t* _year_label;
@@ -32,11 +34,6 @@ private:
     lv_obj_t* _bottom_rectangles[12];
     
     uint32_t _last_update;
-    uint32_t _last_ntp_sync;
     int _current_year;
     TimezoneConfig _timezone_config;
-    bool _ntp_initialized;
-    uint8_t _retry_count;
-    
-    static const uint8_t MAX_RETRIES = 5;
 };

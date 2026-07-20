@@ -832,7 +832,9 @@ const OTA_STATUS_STATE = {
     ERROR_UPDATE_WRITE: 10,
     ERROR_UPDATE_END: 11,
     ERROR_NO_ASSET: 12,
-    ERROR_NO_SPACE: 13
+    ERROR_NO_SPACE: 13,
+    MUTEX_BUSY: 14,
+    ERROR_INTERNAL: 15
 };
 
 function requestCheckFirmwareUpdate() {
@@ -843,8 +845,8 @@ function requestCheckFirmwareUpdate() {
     fetch('/api/actions/check-ota-update', { method: 'POST' })
         .then(response => response.json())
         .then(data => {
-            if (data.status === 'initiated') {
-                console.log('Firmware check initiated.');
+            if (data.status === 'queued' || data.status === 'initiated') {
+                console.log('Firmware check queued.');
             } else {
                 console.error('Failed to initiate firmware check:', data.message);
                 if(checkUpdateBtn) checkUpdateBtn.disabled = false;
@@ -870,8 +872,8 @@ function requestStartFirmwareUpdate() {
     fetch('/api/actions/start-ota-update', { method: 'POST' })
         .then(response => response.json())
         .then(data => {
-            if (data.status === 'initiated') {
-                console.log('Firmware update process initiated.');
+            if (data.status === 'queued' || data.status === 'initiated') {
+                console.log('Firmware update process queued.');
             } else {
                 console.error('Failed to initiate firmware update:', data.message);
                 if(installUpdateBtn) installUpdateBtn.disabled = false;

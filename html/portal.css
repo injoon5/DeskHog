@@ -1,19 +1,43 @@
 :root {
-    background-color: #E5E7DF;
-    --border-color: #DCDED4;
-    --container-color: #F3F4F0;
-    --button-border: #CCCCCC;
-    --button-border-hover: #AAA;
-    --radius: 8px;
+    background-color: #F4F4F5;
+    --border-color: #E4E4E7;
+    --container-color: #FAFAFA;
+    --button-border: #D4D4D8;
+    --button-border-hover: #A1A1AA;
+    --radius: 10px;
     --input-color: #FFF;
     --panel-color: #FFF;
-    --label-color: #a0a0a0;
-    --button-shadow: #E1DDDD;
-    --tip-color: #343434;
-    --link-color: rgb(245 78 0);
-    --default-font: system-ui, -apple-system, sans-serif; 
+    --label-color: #71717A;
+    --button-shadow: transparent;
+    --tip-color: #52525B;
+    --link-color: #18181B;
+    --default-font: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-family: var(--default-font);
+    -webkit-font-smoothing: antialiased;
+}
 
+@font-face {
+    font-family: "Pretendard";
+    font-weight: 400;
+    font-display: swap;
+    src: local("Pretendard Regular"), local("Pretendard-Regular"),
+         url("/fonts/Pretendard-Regular.otf") format("opentype");
+}
+
+@font-face {
+    font-family: "Pretendard";
+    font-weight: 500;
+    font-display: swap;
+    src: local("Pretendard Medium"), local("Pretendard-Medium"),
+         url("/fonts/Pretendard-Medium.otf") format("opentype");
+}
+
+@font-face {
+    font-family: "Pretendard";
+    font-weight: 600;
+    font-display: swap;
+    src: local("Pretendard SemiBold"), local("Pretendard Medium"),
+         url("/fonts/Pretendard-Medium.otf") format("opentype");
 }
 
 body { 

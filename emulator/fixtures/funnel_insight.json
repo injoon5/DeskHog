@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "name": "Onboarding funnel",
+      "result": [
+        {"count": 1000, "custom_name": "Signed up", "order": 0},
+        {"count": 640, "custom_name": "Activated", "order": 1},
+        {"count": 310, "custom_name": "Retained", "order": 2}
+      ],
+      "query": {
+        "display": "FunnelViz"
+      },
+      "filters": {
+        "insight": "FUNNELS"
+      }
+    }
+  ]
+}

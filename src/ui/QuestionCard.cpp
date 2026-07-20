@@ -11,10 +11,10 @@ QuestionCard::QuestionCard(lv_obj_t* parent)
     , _background(nullptr)
     , _label(nullptr)
     , _label_shadow(nullptr)
-    , _current_question_index(0)
-    , _questions()
     , _cont(nullptr)
     , _shadow_cont(nullptr)
+    , _questions()
+    , _current_question_index(0)
 {
     _card = lv_obj_create(parent);
     if (!_card) return;

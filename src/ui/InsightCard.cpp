@@ -13,11 +13,12 @@ InsightCard::InsightCard(lv_obj_t* parent, ConfigManager& config, EventQueue& ev
     , _event_queue(eventQueue)
     , _insight_id(insightId)
     , _current_title("")
+    , _current_type(InsightParser::InsightType::INSIGHT_NOT_SUPPORTED)
     , _card(nullptr)
     , _title_label(nullptr)
     , _content_container(nullptr)
-    , _active_renderer(nullptr)
-    , _current_type(InsightParser::InsightType::INSIGHT_NOT_SUPPORTED) {
+    , _active_renderer(nullptr) {
+    (void)_config; // retained for API parity / future config-driven insights
     
     // NOTE: UI queue is now initialized by CardController
 

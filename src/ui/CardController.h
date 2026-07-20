@@ -7,6 +7,7 @@
 
 #include "ConfigManager.h"
 #include "hardware/WifiInterface.h"
+#include "hardware/TimeService.h"
 #include "posthog/PostHogClient.h"
 #include "weather/WeatherClient.h"
 #include "ui/CardNavigationStack.h"
@@ -41,7 +42,9 @@ public:
      * @param configManager Reference to configuration manager
      * @param wifiInterface Reference to WiFi interface
      * @param posthogClient Reference to PostHog client
+     * @param weatherClient Reference to weather client
      * @param eventQueue Reference to event queue for state changes
+     * @param timeService Reference to device-wide NTP time service
      */
     CardController(
         lv_obj_t* screen,
@@ -51,7 +54,8 @@ public:
         WiFiInterface& wifiInterface,
         PostHogClient& posthogClient,
         WeatherClient& weatherClient,
-        EventQueue& eventQueue
+        EventQueue& eventQueue,
+        TimeService& timeService
     );
     
     /**
@@ -163,6 +167,7 @@ private:
     PostHogClient& posthogClient;  ///< PostHog client reference
     WeatherClient& weatherClient;  ///< Weather client reference
     EventQueue& eventQueue;        ///< Event queue reference
+    TimeService& timeService;      ///< Device-wide NTP time service
     
     // UI Components
     CardNavigationStack* cardStack;     ///< Navigation stack for cards
@@ -209,12 +214,6 @@ private:
      * @param event Event containing username configuration
      */
     void handleNowPlayingRequest(const Event& event);
-    
-    /**
-     * @brief Handle time sync request events
-     * @param event Event containing timezone configuration
-     */
-    void handleTimeSyncRequest(const Event& event);
 
     /**
      * @brief Initialize default card type registrations

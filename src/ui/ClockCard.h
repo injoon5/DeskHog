@@ -4,10 +4,12 @@
 #include "InputHandler.h"
 #include "../config/CardConfig.h"
 #include "EventQueue.h"
+#include "hardware/TimeService.h"
 
 class ClockCard : public InputHandler {
 public:
-    ClockCard(lv_obj_t* parent, EventQueue& eventQueue, const String& timezone_config = "Seoul");
+    ClockCard(lv_obj_t* parent, EventQueue& eventQueue, TimeService& timeService,
+              const String& timezone_config = "Seoul");
     ~ClockCard();
     
     lv_obj_t* getCard() const { return _card; }
@@ -18,7 +20,6 @@ public:
 
 private:
     void onEvent(const Event& event);
-    void requestTimeSync();
     void updateTime();
     void formatTime();
     void formatDate();
@@ -27,8 +28,10 @@ private:
     void hideError();
     bool isWiFiConnected();
     void updateProgressBar();
+    void applyTimezone();
     
     EventQueue& _event_queue;
+    TimeService& _time_service;
     
     lv_obj_t* _card;
     lv_obj_t* _time_label;
@@ -45,12 +48,6 @@ private:
     char _weekday_str[8];
     
     uint32_t _last_update;
-    uint32_t _last_ntp_sync;
     TimezoneConfig _timezone_config;
-    bool _ntp_initialized;
-    bool _time_synced;
     bool _error_shown;
-    uint8_t _retry_count;
-    
-    static const uint8_t MAX_RETRIES = 5;
 };

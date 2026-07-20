@@ -1,5 +1,7 @@
 #include "Style.h"
+#ifndef DESKHOG_SIM
 #include "esp_heap_caps.h"
+#endif
 #include <Arduino.h>
 #include "fonts/fonts.h"
 
@@ -15,7 +17,9 @@ void Style::initFonts() {
     if (_fonts_initialized) return;
 
     Serial.println("Initializing custom fonts...");
+#ifndef DESKHOG_SIM
     Serial.printf("Free PSRAM: %d, Free heap: %d\n", ESP.getFreePsram(), ESP.getFreeHeap());
+#endif
 
     _label_font = &font_label;
     _value_font = &font_value;
@@ -25,5 +29,9 @@ void Style::initFonts() {
     _loud_noises_font = &font_loud_noises;
 
     _fonts_initialized = true;
+#ifndef DESKHOG_SIM
     Serial.printf("Fonts loaded. Free PSRAM: %d, Free heap: %d\n", ESP.getFreePsram(), ESP.getFreeHeap());
+#else
+    Serial.println("Fonts loaded.");
+#endif
 }

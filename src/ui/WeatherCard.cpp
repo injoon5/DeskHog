@@ -3,6 +3,7 @@
 #include "../fonts/fonts.h"
 #include "../hardware/Input.h"
 #include <WiFi.h>
+#include "hardware/WiFiStatus.h"
 
 WeatherCard::WeatherCard(lv_obj_t* parent, EventQueue& eventQueue, const String& city_config) 
     : _event_queue(eventQueue), _card(nullptr), _temp_label(nullptr), _main_label(nullptr), 
@@ -282,5 +283,5 @@ void WeatherCard::requestWeatherUpdate() {
 }
 
 bool WeatherCard::isWiFiConnected() {
-    return WiFi.status() == WL_CONNECTED;
+    return deskhogIsWiFiConnected();
 }

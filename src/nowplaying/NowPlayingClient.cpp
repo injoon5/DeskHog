@@ -1,4 +1,5 @@
 #include "NowPlayingClient.h"
+#include "hardware/WiFiStatus.h"
 
 const char* NowPlayingClient::API_KEY = "acf2b63ef5ed315b1f94439b8fcc68e4";
 const char* NowPlayingClient::BASE_URL = "https://ws.audioscrobbler.com/2.0/";
@@ -82,7 +83,7 @@ String NowPlayingClient::buildLastFmUrl() const {
 }
 
 bool NowPlayingClient::isWiFiConnected() const {
-    return WiFi.status() == WL_CONNECTED;
+    return deskhogIsWiFiConnected();
 }
 
 String NowPlayingClient::sanitizeText(const String& text) const {

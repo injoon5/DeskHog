@@ -20,6 +20,7 @@
 #include <Adafruit_ST7789.h>
 #include "ConfigManager.h"
 #include "hardware/WifiInterface.h"
+#include "hardware/TimeService.h"
 #include "hardware/NeoPixelController.h"
 #include "ui/CaptivePortal.h"
 #include "ui/ProvisioningCard.h"
@@ -67,6 +68,7 @@ WeatherClient* weatherClient;
 EventQueue* eventQueue; // Add global EventQueue
 NeoPixelController* neoPixelController;  // Renamed from neoPixelManager
 OtaManager* otaManager;
+TimeService* timeService;
 
 // Task handles
 TaskHandle_t wifiTask;
@@ -82,6 +84,9 @@ void wifiTaskFunction(void* parameter) {
     while (1) {
         // Process WiFi events
         wifiInterface->process();
+        if (timeService) {
+            timeService->process();
+        }
         
         // Delay to prevent hogging CPU
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -266,6 +271,10 @@ void setup() {
     // Initialize WiFi manager with event queue
     wifiInterface = new WiFiInterface(*configManager, *eventQueue);
     wifiInterface->begin();
+
+    // Device-wide NTP (UTC)
+    timeService = new TimeService(*eventQueue);
+    timeService->begin();
     
     // Initialize buttons
     Input::configureButtons();
@@ -286,14 +295,15 @@ void setup() {
         *wifiInterface,
         *posthogClient,
         *weatherClient,
-        *eventQueue
+        *eventQueue,
+        *timeService
     );
     
     // Initialize with display interface directly
     cardController->initialize(displayInterface);
     
     // Initialize OtaManager
-    otaManager = new OtaManager(CURRENT_FIRMWARE_VERSION, "PostHog", "DeskHog");
+    otaManager = new OtaManager(CURRENT_FIRMWARE_VERSION, "injoon5", "DeskHog", timeService);
     
     // Initialize captive portal
     captivePortal = new CaptivePortal(*configManager, *wifiInterface, *eventQueue, *otaManager, *cardController);

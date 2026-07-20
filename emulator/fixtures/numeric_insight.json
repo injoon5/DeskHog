@@ -1,0 +1,12 @@
+{
+  "results": [
+    {
+      "name": "Daily active users",
+      "result": [[12847]],
+      "query": {
+        "display": "BoldNumber"
+      },
+      "filters": {}
+    }
+  ]
+}

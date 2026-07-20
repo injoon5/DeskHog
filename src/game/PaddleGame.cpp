@@ -6,11 +6,11 @@ PaddleGame::PaddleGame(int16_t play_area_width, int16_t play_area_height) :
     _current_state(GameState::StartScreen),
     _player_score(0),
     _ai_score(0),
+    _serve_delay_start_time(0),
+    _player_serves_next(false),
     _play_area_width(play_area_width),
     _play_area_height(play_area_height),
-    _player_paddle_velocity_y(0),
-    _serve_delay_start_time(0),
-    _player_serves_next(false) {
+    _player_paddle_velocity_y(0) {
     reset();
 }
 

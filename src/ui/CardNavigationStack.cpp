@@ -263,10 +263,6 @@ void CardNavigationStack::updateActiveCard() {
 
 void CardNavigationStack::_scroll_event_cb(lv_event_t* e) {
     lv_obj_t* cont = static_cast<lv_obj_t*>(lv_event_get_target(e));
-    lv_area_t cont_a;
-    lv_obj_get_coords(cont, &cont_a);
-    int32_t cont_y_center = cont_a.y1 + lv_area_get_height(&cont_a) / 2;
-
     uint32_t child_cnt = lv_obj_get_child_cnt(cont);
     
     for(uint32_t i = 0; i < child_cnt; i++) {

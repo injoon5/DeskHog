@@ -19,23 +19,40 @@ public:
     void setNowPlayingClient(NowPlayingClient* client) { _nowPlayingClient = client; }
 
 private:
+    struct MarqueeLine {
+        lv_obj_t* viewport = nullptr;
+        lv_obj_t* track = nullptr;
+        lv_obj_t* labelA = nullptr;
+        lv_obj_t* labelB = nullptr;
+        lv_obj_t* leftFade = nullptr;
+        lv_obj_t* rightFade = nullptr;
+        int32_t textWidth = 0;
+        int32_t tileWidth = 0;
+        int32_t viewportWidth = 0;
+        bool scrolling = false;
+        uint32_t cycleStartMs = 0;
+    };
+
     void onEvent(const Event& event);
     void updateNowPlayingDisplay(const NowPlayingData& data);
     void showError(const String& message);
     void hideError();
     void requestNowPlayingUpdate();
     bool isWiFiConnected();
+
+    MarqueeLine createMarqueeLine(lv_obj_t* parent, int32_t y, int32_t height,
+                                  const lv_font_t* font, lv_color_t color);
+    void setMarqueeText(MarqueeLine& line, const char* text);
+    void tickMarquee(MarqueeLine& line, uint32_t nowMs);
+    void tickAllMarquees();
     
     EventQueue& _event_queue;
     
     lv_obj_t* _card;
-    lv_obj_t* _title_container;
-    lv_obj_t* _album_container;
-    lv_obj_t* _artist_container;
+    MarqueeLine _title;
+    MarqueeLine _album;
+    MarqueeLine _artist;
     lv_obj_t* _status_container;
-    lv_obj_t* _title_label;
-    lv_obj_t* _album_label;
-    lv_obj_t* _artist_label;
     lv_obj_t* _status_label;
     lv_obj_t* _error_label;
     

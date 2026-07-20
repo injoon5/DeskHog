@@ -1,0 +1,14 @@
+# Target labels
+ lvgl-populate
+# Source files and their labels
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/CMakeFiles/lvgl-populate
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/CMakeFiles/lvgl-populate.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/CMakeFiles/lvgl-populate-complete.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-build.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-configure.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-download.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-install.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-mkdir.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-patch.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-test.rule
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/lvgl-subbuild/lvgl-populate-prefix/src/lvgl-populate-stamp/lvgl-populate-update.rule

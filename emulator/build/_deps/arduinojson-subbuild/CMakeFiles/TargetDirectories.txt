@@ -1,0 +1,3 @@
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/arduinojson-subbuild/CMakeFiles/arduinojson-populate.dir
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/arduinojson-subbuild/CMakeFiles/edit_cache.dir
+/Users/injoonoh/Desktop/DeskHog/emulator/build/_deps/arduinojson-subbuild/CMakeFiles/rebuild_cache.dir

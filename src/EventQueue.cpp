@@ -1,6 +1,6 @@
 #include "EventQueue.h"
 
-EventQueue::EventQueue(size_t queueSize) : isRunning(false), taskHandle(nullptr) {
+EventQueue::EventQueue(size_t queueSize) : taskHandle(nullptr), isRunning(false) {
     // Create the event queue
     eventQueue = xQueueCreate(queueSize, sizeof(Event));
     

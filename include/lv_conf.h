@@ -80,7 +80,12 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
     /** Size of memory available for `lv_malloc()` in bytes (>= 2kB) */
-    #define LV_MEM_SIZE (32 * 1024U)          /**< [bytes] - Migrated from old config (was 32k) */
+    /* Device: 32KB. Emulator (DESKHOG_SIM): larger so portal card stacks don't OOM-freeze. */
+    #if defined(DESKHOG_SIM) && DESKHOG_SIM
+        #define LV_MEM_SIZE (256 * 1024U)
+    #else
+        #define LV_MEM_SIZE (32 * 1024U)          /**< [bytes] - Migrated from old config (was 32k) */
+    #endif
 
     /** Size of the memory expand for `lv_malloc()` in bytes */
     #define LV_MEM_POOL_EXPAND_SIZE 0         // Default
@@ -444,7 +449,7 @@
 #if LV_USE_LABEL
     #define LV_LABEL_TEXT_SELECTION 0   // Migrated from old config (was 0)
     #define LV_LABEL_LONG_TXT_HINT 1    // Migrated from old config (was 1)
-    #define LV_LABEL_WAIT_CHAR_COUNT 3  // Default
+    #define LV_LABEL_WAIT_CHAR_COUNT 10 // Breathing space between marquee repeats
 #endif
 
 #define LV_USE_LED        0 // Migrated from old config (was 0)

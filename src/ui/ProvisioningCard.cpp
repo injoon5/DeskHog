@@ -6,8 +6,8 @@ ProvisioningCard::ProvisioningCard(lv_obj_t* parent, WiFiInterface& wifiInterfac
     : _parent(parent), _wifiInterface(wifiInterface), _width(width), _height(height),
     _card(nullptr), _qrScreen(nullptr), _statusScreen(nullptr),
     _qrCode(nullptr), _ssidLabel(nullptr), _statusLabel(nullptr), _ipLabel(nullptr), _signalLabel(nullptr), _versionLabel(nullptr),
-    _apiStatusLabel(nullptr),
-    _topLeftVersionLabel(nullptr) {
+    _topLeftVersionLabel(nullptr),
+    _apiStatusLabel(nullptr) {
     
     createCard();
     createQRScreen();
@@ -24,9 +24,12 @@ ProvisioningCard::ProvisioningCard(lv_obj_t* parent, WiFiInterface& wifiInterfac
 }
 
 void ProvisioningCard::createCard() {
-    // Create main card container - use full width of parent
+    // Create main card container — prefer explicit width when provided
     _card = lv_obj_create(_parent);
-    lv_obj_set_size(_card, LV_PCT(100), _height);
+    if (_width > 0)
+        lv_obj_set_size(_card, _width, _height);
+    else
+        lv_obj_set_size(_card, LV_PCT(100), _height);
     lv_obj_set_style_bg_color(_card, Style::backgroundColor(), 0);
     lv_obj_set_style_pad_all(_card, 0, 0);
     lv_obj_set_style_radius(_card, 8, 0);
@@ -94,7 +97,7 @@ void ProvisioningCard::showQRCode() {
     
     auto* data = new QRUpdateData(_qrScreen, _statusScreen, _qrCode, qrData, _ssidLabel, "SSID: " + ssid);
     
-    lv_timer_t* timer = lv_timer_create([](lv_timer_t* timer) {
+    lv_timer_create([](lv_timer_t* timer) {
         auto* params = static_cast<QRUpdateData*>(lv_timer_get_user_data(timer));
         if (params) {
             // Update screen visibility
@@ -261,7 +264,7 @@ void ProvisioningCard::safeUpdateLabel(lv_obj_t* label, const String& text) {
     // Make a copy of the string for the callback
     auto* callback = new std::pair<lv_obj_t*, String>(label, text);
     
-    lv_timer_t* timer = lv_timer_create([](lv_timer_t* timer) {
+    lv_timer_create([](lv_timer_t* timer) {
         auto* params = static_cast<std::pair<lv_obj_t*, String>*>(lv_timer_get_user_data(timer));
         if (params && params->first && lv_obj_is_valid(params->first)) {
             lv_label_set_text(params->first, params->second.c_str());
@@ -274,7 +277,7 @@ void ProvisioningCard::safeUpdateLabel(lv_obj_t* label, const String& text) {
 void ProvisioningCard::toggleScreens(lv_obj_t* showScreen, lv_obj_t* hideScreen) {
     auto* screens = new std::pair<lv_obj_t*, lv_obj_t*>(showScreen, hideScreen);
     
-    lv_timer_t* timer = lv_timer_create([](lv_timer_t* timer) {
+    lv_timer_create([](lv_timer_t* timer) {
         auto* params = static_cast<std::pair<lv_obj_t*, lv_obj_t*>*>(lv_timer_get_user_data(timer));
         if (params) {
             if (params->first && lv_obj_is_valid(params->first)) {

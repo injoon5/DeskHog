@@ -21,7 +21,7 @@ We will use the GitHub Releases feature of the project repository to host firmwa
 
 1.  **Release Assets:** New firmware builds (`.bin` files) will be uploaded as assets to tagged releases (e.g., `v1.1.0`) on GitHub.
 2.  **Checking for Updates:**
-    *   The ESP32 will make an HTTPS GET request to the GitHub API endpoint: `https://api.github.com/repos/PostHog/DeskHog/releases/latest`.
+    *   The ESP32 will make an HTTPS GET request to the GitHub API endpoint: `https://api.github.com/repos/injoon5/DeskHog/releases/latest`.
     *   Requires an HTTPS client on the ESP32 and the necessary root CA certificate for `api.github.com`.
 3.  **Parsing Response:**
     *   The JSON response from the API will be parsed (using `ArduinoJson`).

@@ -6,7 +6,6 @@
 #include "ui/StopwatchCard.h"
 #include "nowplaying/NowPlayingClient.h"
 #include <algorithm>
-#include <time.h>
 
 QueueHandle_t CardController::uiQueue = nullptr;
 
@@ -21,7 +20,8 @@ CardController::CardController(
     WiFiInterface& wifiInterface,
     PostHogClient& posthogClient,
     WeatherClient& weatherClient,
-    EventQueue& eventQueue
+    EventQueue& eventQueue,
+    TimeService& timeService
 ) : screen(screen),
     screenWidth(screenWidth),
     screenHeight(screenHeight),
@@ -30,10 +30,11 @@ CardController::CardController(
     posthogClient(posthogClient),
     weatherClient(weatherClient),
     eventQueue(eventQueue),
+    timeService(timeService),
     cardStack(nullptr),
     provisioningCard(nullptr),
-    displayInterface(nullptr),
-    dynamicCards()
+    dynamicCards(),
+    displayInterface(nullptr)
 {
 }
 
@@ -125,8 +126,6 @@ void CardController::initialize(DisplayInterface* display) {
             handleWeatherRequest(event);
         } else if (event.type == EventType::NOW_PLAYING_REQUEST) {
             handleNowPlayingRequest(event);
-        } else if (event.type == EventType::TIME_SYNC_REQUEST) {
-            handleTimeSyncRequest(event);
         }
     });
 }
@@ -330,7 +329,8 @@ void CardController::initializeCardTypes() {
     clockDef.configInputLabel = "Timezone (Seoul, New York, London, Tokyo, Los Angeles, Sydney)";
     clockDef.uiDescription = "A digital clock displaying time, date, and AM/PM with timezone support";
     clockDef.factory = [this](const String& configValue) -> lv_obj_t* {
-        ClockCard* newCard = new ClockCard(screen, eventQueue, configValue.isEmpty() ? "Seoul" : configValue);
+        ClockCard* newCard = new ClockCard(screen, eventQueue, timeService,
+            configValue.isEmpty() ? "Seoul" : configValue);
         
         if (newCard && newCard->getCard()) {
             // Add to unified tracking system
@@ -418,7 +418,8 @@ void CardController::initializeCardTypes() {
     yearProgressDef.configInputLabel = "Timezone (Seoul, New York, London, Tokyo, Los Angeles, Sydney)";
     yearProgressDef.uiDescription = "Shows progress through the current year with timezone support";
     yearProgressDef.factory = [this](const String& configValue) -> lv_obj_t* {
-        YearProgressCard* newCard = new YearProgressCard(screen, eventQueue, configValue.isEmpty() ? "Seoul" : configValue);
+        YearProgressCard* newCard = new YearProgressCard(screen, eventQueue, timeService,
+            configValue.isEmpty() ? "Seoul" : configValue);
         
         if (newCard && newCard->getCard()) {
             // Add to unified tracking system
@@ -565,7 +566,15 @@ void CardController::reconcileCards(const std::vector<CardConfig>& newConfigs) {
                                   });
             
             if (it != registeredCardTypes.end() && it->factory) {
-                // Create the card using the factory function
+                // Bail before OOM — partial stacks + null LVGL objs freeze the UI
+                lv_mem_monitor_t memBefore{};
+                lv_mem_monitor(&memBefore);
+                if (memBefore.free_size < 2048 || memBefore.used_pct >= 92) {
+                    Serial.printf("LVGL mem tight (%u%% used, %u free) — skipping remaining cards\n",
+                                 (unsigned)memBefore.used_pct, (unsigned)memBefore.free_size);
+                    break;
+                }
+
                 lv_obj_t* cardObj = it->factory(config.config);
                 if (cardObj) {
                     cardStack->addCard(cardObj);
@@ -577,8 +586,9 @@ void CardController::reconcileCards(const std::vector<CardConfig>& newConfigs) {
                     
                     cardsCreated++;
                 } else {
-                    Serial.printf("Failed to create card of type %s\n", 
+                    Serial.printf("Failed to create card of type %s (likely OOM)\n", 
                                  cardTypeToString(config.type).c_str());
+                    break;
                 }
             } else {
                 Serial.printf("No factory found for card type %s\n", 
@@ -766,56 +776,3 @@ void CardController::handleNowPlayingRequest(const Event& event) {
     // Publish response event
     eventQueue.publishEvent(responseEvent);
 }
-
-void CardController::handleTimeSyncRequest(const Event& event) {
-    Serial.printf("CardController: Processing time sync request: %s\n", event.data.c_str());
-    
-    // Parse timezone data: "timezone_name|utc_offset_hours"
-    int pipeIndex = event.data.indexOf('|');
-    bool success = false;
-    
-    if (pipeIndex != -1) {
-        String timezoneName = event.data.substring(0, pipeIndex);
-        int utcOffsetHours = event.data.substring(pipeIndex + 1).toInt();
-        
-        Serial.printf("CardController: Configuring NTP for %s (UTC%+d)\n", timezoneName.c_str(), utcOffsetHours);
-        
-        // Configure NTP time sync
-        long gmtOffset_sec = utcOffsetHours * 3600;
-        long daylightOffset_sec = 0;  // Simplified DST handling
-        
-        // Adjust for current DST if needed (simplified)
-        time_t now;
-        time(&now);
-        struct tm * timeinfo = gmtime(&now);
-        bool is_summer = (timeinfo->tm_mon >= 3 && timeinfo->tm_mon <= 9); // Apr-Oct roughly
-        
-        if (timezoneName == "New York" && is_summer) {
-            daylightOffset_sec = 3600; // EDT is UTC-4
-        } else if (timezoneName == "London" && is_summer) {
-            daylightOffset_sec = 3600; // BST is UTC+1
-        } else if (timezoneName == "Los Angeles" && is_summer) {
-            daylightOffset_sec = 3600; // PDT is UTC-7
-        } else if (timezoneName == "Sydney" && !is_summer) {
-            daylightOffset_sec = 3600; // AEDT in their summer
-        }
-        
-        // Configure NTP with direct offsets
-        configTime(gmtOffset_sec, daylightOffset_sec, "pool.ntp.org", "time.nist.gov");
-        success = true;
-        
-        Serial.printf("CardController: NTP configured with %ld second offset from UTC\n", gmtOffset_sec + daylightOffset_sec);
-    } else {
-        Serial.println("CardController: Invalid time sync request format");
-    }
-    
-    // Create response event
-    Event responseEvent;
-    responseEvent.type = EventType::TIME_SYNC_COMPLETE;
-    responseEvent.cardId = event.cardId;
-    responseEvent.success = success;
-    responseEvent.data = "";
-    
-    // Publish response event
-    eventQueue.publishEvent(responseEvent);
-} 

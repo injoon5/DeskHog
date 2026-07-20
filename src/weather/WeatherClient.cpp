@@ -1,4 +1,5 @@
 #include "WeatherClient.h"
+#include "hardware/WiFiStatus.h"
 
 const char* WeatherClient::API_KEY = "83e3f95ad3aa6558cf610776e64d18f0";
 const char* WeatherClient::BASE_URL = "https://api.openweathermap.org/data/2.5/weather";
@@ -64,5 +65,5 @@ String WeatherClient::buildWeatherUrl(const String& city) const {
 }
 
 bool WeatherClient::isWiFiConnected() const {
-    return WiFi.status() == WL_CONNECTED;
+    return deskhogIsWiFiConnected();
 }
