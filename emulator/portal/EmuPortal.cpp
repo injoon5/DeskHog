@@ -3,6 +3,7 @@
 #include "ui/CardController.h"
 #include "config/CardConfig.h"
 #include <ArduinoJson.h>
+#include <SDL.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <unistd.h>
@@ -61,7 +62,10 @@ static std::filesystem::path findHtmlFile(const char* name) {
 
     if (DESKHOG_ROOT[0] != '\0')
         roots.emplace_back(DESKHOG_ROOT);
-
+    if (char* base = SDL_GetBasePath()) {
+        roots.emplace_back(base);
+        SDL_free(base);
+    }
     roots.push_back(fs::current_path());
     fs::path walk = fs::current_path();
     for (int i = 0; i < 5; ++i) {
@@ -92,6 +96,10 @@ static std::filesystem::path findAssetFile(const char* relative) {
     std::vector<fs::path> roots;
     if (DESKHOG_ROOT[0] != '\0')
         roots.emplace_back(DESKHOG_ROOT);
+    if (char* base = SDL_GetBasePath()) {
+        roots.emplace_back(base);
+        SDL_free(base);
+    }
     roots.push_back(fs::current_path());
     fs::path walk = fs::current_path();
     for (int i = 0; i < 5; ++i) {

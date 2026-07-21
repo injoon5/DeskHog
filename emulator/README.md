@@ -1,8 +1,21 @@
-# DeskHog Firmware Emulator (macOS)
+# DeskHog Firmware Emulator
 
 Host-side hardware emulator that **runs the real firmware UI path** — same `CardController`, cards, LVGL, EventQueue, and `NeoPixelController` as the ESP32 build.
 
 New cards registered in `CardController::initializeCardTypes()` appear after rebuild. LED breath math in `NeoPixelController::update()` drives the on-bezel NeoPixel automatically.
+
+## Download a prebuilt simulator
+
+Every push (and every release) builds the simulator in CI — see the **Build**
+workflow under the repo's **Actions** tab, or a tagged **Release**:
+
+- **macOS (Apple Silicon)** — `DeskHog-Simulator-macos-arm64.zip`, self-contained
+  (SDL2 bundled; unquarantine per the included `RUN.txt` on first launch).
+- **Linux (x64)** — `DeskHog-Simulator-linux-x64.tar.gz` (needs `libsdl2`,
+  `libsdl2-ttf`, `libcurl`).
+
+Unzip and run `deskhog-emu` — it finds its fonts, fixtures, and web portal next
+to the binary, so the folder can live anywhere.
 
 ## Requirements (Apple Silicon)
 

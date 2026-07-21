@@ -3,9 +3,22 @@ project(deskhog-emu LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_ARCHITECTURES "arm64")
+if(NOT CMAKE_OSX_ARCHITECTURES)
+  set(CMAKE_OSX_ARCHITECTURES "arm64")
+endif()
 
 set(DESKHOG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+# The repo root is baked in as a runtime hint for finding fonts / fixtures /
+# html when running from the source tree. For distributable packages, build
+# with -DDESKHOG_RELOCATABLE=ON so no absolute build path is embedded and the
+# binary resolves assets purely by walking up from the working directory.
+option(DESKHOG_RELOCATABLE "Embed no absolute asset root (portable package build)" OFF)
+if(DESKHOG_RELOCATABLE)
+  set(DESKHOG_RUNTIME_ROOT "")
+else()
+  set(DESKHOG_RUNTIME_ROOT "${DESKHOG_ROOT}")
+endif()
 
 find_package(SDL2 REQUIRED)
 find_package(SDL2_ttf REQUIRED)
@@ -94,7 +107,7 @@ target_compile_definitions(deskhog-emu PRIVATE
   ARDUINOJSON_ENABLE_PROGMEM=0
   ARDUINOJSON_ENABLE_ARDUINO_STRING=1
   CURRENT_FIRMWARE_VERSION=\"0.1.5-emu\"
-  DESKHOG_ROOT=\"${DESKHOG_ROOT}\"
+  DESKHOG_ROOT=\"${DESKHOG_RUNTIME_ROOT}\"
 )
 
 target_include_directories(deskhog-emu PRIVATE

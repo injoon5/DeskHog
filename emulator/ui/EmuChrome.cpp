@@ -54,6 +54,12 @@ static std::filesystem::path findFontFile(const char* name) {
     std::vector<fs::path> roots;
     if (DESKHOG_ROOT[0] != '\0')
         roots.emplace_back(DESKHOG_ROOT);
+    // The directory of the executable, so a packaged app resolves its assets
+    // even when launched by double-click (cwd is then "/", not the app folder).
+    if (char* base = SDL_GetBasePath()) {
+        roots.emplace_back(base);
+        SDL_free(base);
+    }
     roots.push_back(fs::current_path());
     fs::path walk = fs::current_path();
     for (int i = 0; i < 5; ++i) {

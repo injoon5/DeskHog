@@ -50,6 +50,10 @@ static std::string findFixture(const char* name) {
     if (DESKHOG_ROOT[0] != '\0') {
         candidates.push_back(fs::path(DESKHOG_ROOT) / "emulator" / "fixtures" / name);
     }
+    if (char* base = SDL_GetBasePath()) {
+        candidates.push_back(fs::path(base) / "emulator" / "fixtures" / name);
+        SDL_free(base);
+    }
     candidates.push_back(fs::path("emulator/fixtures") / name);
     candidates.push_back(fs::path("fixtures") / name);
     candidates.push_back(fs::path("../fixtures") / name);
