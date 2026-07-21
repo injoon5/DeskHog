@@ -40,11 +40,13 @@ struct EmuChrome {
 
     // The window IS the device. The info drawer attaches below the shell and
     // extends the window downward when the mouse approaches the bottom edge.
-    bool drawerOpen = false;
+    bool drawerOpen = false;          // target state
     bool drawerPinned = false;        // chevron / I key — keep it open
     bool proximitySuppressed = false; // after closing via chevron, don't reopen
                                       // until the pointer leaves the bottom zone
-    int shellH = 0;            // device portion height (winH minus drawer)
+    float drawerAnim = 0.f;    // 0 closed … 1 open; window height follows this
+    int baseShellH = 0;        // shell height (window height with drawer closed)
+    int shellH = 0;            // device portion height this frame
     int expectedResizeH = -1;  // height we just requested; distinguishes our own
                                // resize events from the user dragging the window
     int mouseX = -1, mouseY = -1;

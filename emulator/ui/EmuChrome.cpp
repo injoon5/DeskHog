@@ -312,14 +312,8 @@ void EmuChrome::updateHover(int mx, int my) {
 }
 
 void EmuChrome::setDrawer(bool open) {
-    if (drawerOpen == open) return;
+    // Only sets the target; render() eases the window height toward it.
     drawerOpen = open;
-    // The drawer extends the window below the shell rather than covering it.
-    int newH = open ? winH + kPanelH : std::max(kMinShellH, winH - kPanelH);
-    expectedResizeH = newH;
-    SDL_SetWindowMinimumSize(window, 420, kMinShellH + (open ? kPanelH : 0));
-    SDL_SetWindowSize(window, winW, newH);
-    layout();
 }
 
 void EmuChrome::toggleDrawer() {
@@ -366,9 +360,15 @@ void EmuChrome::handleEvents() {
         if (e.type == SDL_WINDOWEVENT) {
             if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                 e.window.event == SDL_WINDOWEVENT_RESIZED) {
-                if (expectedResizeH >= 0 &&
-                    std::abs(e.window.data2 - expectedResizeH) <= 1) {
-                    expectedResizeH = -1; // our own drawer resize
+                bool ours = expectedResizeH >= 0 &&
+                            std::abs(e.window.data2 - expectedResizeH) <= 1;
+                if (ours) {
+                    expectedResizeH = -1;
+                } else if (drawerAnim == 0.f || drawerAnim == 1.f) {
+                    // Settled: a genuine user drag. Keep the shell the size the
+                    // user chose; the drawer stays a fixed height below it.
+                    int panelPx = (int)(kPanelH * drawerAnim + 0.5f);
+                    baseShellH = std::max(kMinShellH, e.window.data2 - panelPx);
                 }
                 layout();
             }
@@ -446,8 +446,10 @@ void EmuChrome::layout() {
     SDL_GetWindowSize(window, &winW, &winH);
     if (winW < 1) winW = 1;
     if (winH < 1) winH = 1;
+    if (baseShellH == 0) baseShellH = winH;
 
-    shellH = drawerOpen && !focusMode ? std::max(kMinShellH, winH - kPanelH) : winH;
+    int panelPx = (int)(kPanelH * drawerAnim + 0.5f);
+    shellH = focusMode ? winH : std::max(kMinShellH, winH - panelPx);
 
     if (focusMode) {
         btnR = 0;
@@ -818,6 +820,24 @@ void EmuChrome::render(
     uint8_t ledR, uint8_t ledG, uint8_t ledB,
     const EmuDebugInfo& debug
 ) {
+    // Ease the attached drawer open/closed by growing the window height toward
+    // its target — interruptible any frame, so open↔close reversals feel fluid.
+    if (!focusMode) {
+        float target = drawerOpen ? 1.f : 0.f;
+        drawerAnim += (target - drawerAnim) * 0.28f;
+        if (std::fabs(target - drawerAnim) < 0.004f) drawerAnim = target;
+
+        int panelPx = (int)(kPanelH * drawerAnim + 0.5f);
+        int desiredH = baseShellH + panelPx;
+        int curW = 0, curH = 0;
+        SDL_GetWindowSize(window, &curW, &curH);
+        if (desiredH != curH) {
+            expectedResizeH = desiredH;
+            SDL_SetWindowMinimumSize(window, 420, kMinShellH + panelPx);
+            SDL_SetWindowSize(window, curW, desiredH);
+        }
+    }
+
     layout();
     portalLinkRect = {0, 0, 0, 0};
     if (focusMode) chevronRect = {0, 0, 0, 0};
@@ -854,7 +874,7 @@ void EmuChrome::render(
     SDL_RenderClear(renderer);
 
     drawShell(fb, ledR, ledG, ledB);
-    if (drawerOpen)
+    if (winH > shellH) // panel strip is visible (open, or mid-close)
         drawPanel(ledR, ledG, ledB, debug);
 
     SDL_RenderPresent(renderer);
